@@ -2,3 +2,9 @@
 design/
 scripts/
 assets/stand_up_pouch_original.glb
+# Native Android app, private backend configuration, and local build tools.
+android-assistant/
+# Agent configuration and skills.
+.claude/
+CLAUDE.md
+anti-slop/

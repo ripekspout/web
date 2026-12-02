@@ -13,8 +13,26 @@ npm-debug.log*
 yarn-error.log*
 pnpm-debug.log*
 
-# Claude Code local overrides (launch.json is shared config and stays tracked)
+# Python bytecode (antislop contrast-check scripts)
+__pycache__/
+*.pyc
+
+# Claude Code local overrides and worktrees. launch.json and the antislop
+# skills in .claude/skills/ are shared config and stay tracked.
 .claude/settings.local.json
+.claude/worktrees/
+
+# cPanel upload bundle, rebuilt from the site files for each upload
+exports/
+
+# Local working files — dev tooling and notes, not part of the deployed site
+scripts/dev-server.js
+design/implementation-notes.md
+design/pre-repack-content/assets/resources/
+
+# antislop audit and delivery reports, one per piece of work
+anti-slop/
+design/anti-slop/
 
 # Editor / OS noise
 .vscode/

@@ -3,7 +3,7 @@ const fs = require('fs');
 const path = require('path');
 const assets = path.join(__dirname, '..', 'assets');
 const variants = [
-  ['natural', '#e5dac1', '#faf4e5', '#b8603a', '#5c5b4b', 'REPACK', 'made for', 'what’s inside.', 'SPOUT BAG']
+  ['natural', '#e9e6dd', '#fbfaf7', '#f4f2ec', '#5c5b4b', 'REPACK', 'made for', 'what’s inside.', 'SPOUT BAG']
 ];
 for (const [name, base, light, cap, ink, brand, line1, line2, note] of variants) {
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="360" height="460" viewBox="0 0 360 460">

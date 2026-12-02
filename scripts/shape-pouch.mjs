@@ -2,10 +2,8 @@
 
    The source model is boxier than the reference silhouette we're matching: a
    real filled stand-up pouch is widest at the gusset and draws in toward the
-   top seal. So the film gets a height-dependent X taper, and the spout/cap
-   assembly is translated inward by the same amount at its weld height — it is
-   a separate rigid mesh, so tapering it directly would squash the round cap
-   into an ellipse.
+   top seal. So the film gets a height-dependent X taper. The source's spout
+   and bottom gusset are dropped: the site builds both in code.
 
    The shipped asset is then Meshopt-compressed (3.8MB -> ~0.6MB), which is
    why compression runs here rather than as a separate step someone can forget
@@ -30,7 +28,6 @@ const STAGED = path.join(os.tmpdir(), 'pouch-tapered-' + process.pid + '.glb');
 const TAPER_BOTTOM = 0.98; // X scale at the gusset
 const TAPER_TOP = 0.83;    // X scale at the top seal
 const BODY_MESH = 0;
-const SPOUT_MESHES = [1, 2, 3, 4];
 
 function readGlb(file) {
   const buf = fs.readFileSync(file);
@@ -159,26 +156,21 @@ for (let n = 0; n < normalAccessors.length; n++) {
   refreshBounds(normalAccessors[n]);
 }
 
-// --- keep the spout welded to the now-narrower shoulder ---
-const flange = json.accessors[accessorsOf(1, 'POSITION')[0]];
-const weldX = (flange.min[0] + flange.max[0]) / 2;
-const weldY = (flange.min[1] + flange.max[1]) / 2;
-const shiftX = weldX * (scaleAt(weldY) - 1);
-
-for (const mesh of SPOUT_MESHES) {
-  for (const a of accessorsOf(mesh, 'POSITION')) {
-    eachVec3(a, (x, y, z) => [x + shiftX, y, z]);
-    refreshBounds(a);
-  }
-}
+/* The site generates the spout and the folded base in code (js/spout.js, js/orbit.js), so only the film
+   and its seals ship. The body is node 0 and mesh 0, which keeps every remaining index valid. */
+if (json.nodes[BODY_MESH].mesh !== BODY_MESH) throw new Error('expected the pouch body to be node 0 with mesh 0');
+json.scenes.forEach(scene => { scene.nodes = [BODY_MESH]; });
+json.nodes = json.nodes.slice(0, 1);
+json.meshes = json.meshes.slice(0, 1);
+json.meshes[BODY_MESH].primitives = json.meshes[BODY_MESH].primitives
+  .filter(prim => !/gusset/i.test(json.materials[prim.material].name || ''));
 
 json.asset = json.asset || {};
-json.asset.generator = 'Procedural stand-up pouch model — tapered for Repack';
+json.asset.generator = 'Procedural stand-up pouch model, tapered for Repack';
 
 writeGlb(STAGED, json, bin);
 
 console.log(`taper ${TAPER_BOTTOM} -> ${TAPER_TOP} over height ${maxY.toFixed(4)}m`);
-console.log(`spout shifted ${(shiftX * 1000).toFixed(2)}mm inward (weld at y=${weldY.toFixed(3)})`);
 
 const mb = (file) => (fs.statSync(file).size / 1e6).toFixed(2) + 'MB';
 const tapered = mb(STAGED);
@@ -187,6 +179,8 @@ try {
   /* Shell form on purpose: npx is a .cmd on Windows, which Node refuses to
      spawn directly. Both paths are program-generated (tmpdir and this repo),
      so quoting them is enough to survive spaces. */
+  // Prune first: it drops the vertex data the removed meshes left behind.
+  execSync(`npx --yes @gltf-transform/cli@4 prune "${STAGED}" "${STAGED}"`, { stdio: 'pipe' });
   execSync(`npx --yes @gltf-transform/cli@4 meshopt "${STAGED}" "${OUT}"`, { stdio: 'pipe' });
   console.log(`meshopt: ${tapered} -> ${mb(OUT)}`);
 } catch (err) {

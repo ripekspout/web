@@ -23,6 +23,26 @@
   document.addEventListener('click', event => { if (!event.target.closest('.nav')) closeMenu(); });
   window.matchMedia('(min-width: 801px)').addEventListener('change', event => { if (event.matches) closeMenu(); });
 
+  // The floating WhatsApp menu is a <details>, so it opens without this script. This only adds the ways to dismiss it.
+  const chat = document.querySelector('.wa-float');
+  if (chat) {
+    document.addEventListener('keydown', event => {
+      if (event.key !== 'Escape' || !chat.open) return;
+      chat.open = false; chat.querySelector('summary').focus();
+    });
+    document.addEventListener('click', event => { if (!event.target.closest('.wa-float')) chat.open = false; });
+    chat.querySelector('.wa-menu').addEventListener('click', () => { chat.open = false; });
+  }
+
+  // Switching language keeps the reader where they were, including the bag they had picked.
+  document.querySelectorAll('.lang-switch a:not([aria-current])').forEach(link => link.addEventListener('click', () => {
+    const picked = document.querySelector('#config-form [name=bag]:checked');
+    const onBags = !location.hash || location.hash === '#products' || location.hash.startsWith('#bag-');
+    const hash = picked && onBags && window.scrollY > 0 ? `#bag-${picked.value}` : location.hash;
+    link.href = link.getAttribute('href').split('#')[0] + hash;
+  }));
+
+  const T = window.RepackText.enquiry;
   const form = document.getElementById('quote-form');
   const result = document.getElementById('quote-result');
   const status = document.getElementById('quote-status');
@@ -41,19 +61,19 @@
     event.preventDefault();
     for (const id of ['q-product', 'q-name']) {
       const field = document.getElementById(id);
-      field.setCustomValidity(field.value.trim() ? '' : 'Please enter this information.');
+      field.setCustomValidity(field.value.trim() ? '' : window.RepackText.required);
     }
     if (!form.reportValidity()) return;
     const data = new FormData(form);
     const bagSelect = document.getElementById('q-bag');
     const bagName = bagSelect.value ? bagSelect.selectedOptions[0].textContent : '';
     const value = key => String(data.get(key) || '').trim();
-    prepared = 'Hello REPACK, I would like to ask about your spout bags.\n\n' +
-      [['Bag', bagName || 'Not sure yet'], ['Filling', value('product')], ['Quantity', value('quantity') || 'To confirm'], ['Name', value('name')], ['Phone / WhatsApp', value('phone') || '—'], ['Email', value('email') || '—'], ['Notes', value('details') || '—']].map(([label, text]) => `${label}: ${text}`).join('\n');
+    prepared = T.greeting + '\n\n' +
+      [[T.bag, bagName || window.RepackText.notSure], [T.filling, value('product')], [T.quantity, value('quantity') || T.toConfirm], [T.name, value('name')], [T.phone, value('phone') || T.notGiven], [T.email, value('email') || T.notGiven], [T.notes, value('details') || T.none]].map(([label, text]) => `${label}: ${text}`).join('\n');
     whatsapp.href = `https://wa.me/${salesNumber}?text=${encodeURIComponent(prepared)}`;
-    email.href = `mailto:${emailAddress}?subject=${encodeURIComponent('Spout bag enquiry' + (bagName ? ' — ' + bagName : ''))}&body=${encodeURIComponent(prepared)}`;
+    email.href = `mailto:${emailAddress}?subject=${encodeURIComponent(T.subject + (bagName ? ': ' + bagName : ''))}&body=${encodeURIComponent(prepared)}`;
     result.hidden = false;
-    status.textContent = 'Your enquiry is ready. Choose how to send it — nothing has been sent yet.';
+    status.textContent = T.ready;
     whatsapp.focus({ preventScroll: true });
     result.scrollIntoView({ block: 'nearest', behavior: 'auto' });
   });

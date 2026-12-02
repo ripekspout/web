@@ -1,11 +1,13 @@
-/* The hero animates while visible; the configurator draws after interaction or resize. */
+/* Two contained product views. Frames are drawn only after interaction or resize. */
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+import { createSpout } from './spout.js';
 
 const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
-const model = loader.loadAsync('assets/stand_up_pouch.glb');
+// Found from this file's own address, so every language's page (/ and /id/) loads the same model.
+const model = loader.loadAsync(new URL('../assets/stand_up_pouch.glb', import.meta.url).href);
 // Keep the SVG illustration visible if the model cannot be loaded.
 model.catch(() => {});
 for (const id of ['hero-product', 'config-stage']) {
@@ -22,7 +24,7 @@ async function createView(mount) {
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75));
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = heroView ? 1.06 : 1.03;
+  renderer.toneMappingExposure = 1.03;
   renderer.domElement.setAttribute('aria-hidden', 'true');
   mount.appendChild(renderer.domElement);
   const scene = new THREE.Scene();
@@ -36,22 +38,26 @@ async function createView(mount) {
   // The last light is the surface the pouch stands on bouncing light up. Every other light is overhead, so without
   // it the underside gets nothing and the Bottom view renders as a black hole. It points almost straight up on
   // purpose: any sideways component would also brighten the front and side faces.
-  const lighting = heroView
-    ? [[0xfff5e8, 2.5, [-.65, .9, .8]], [0xe8efff, .45, [.8, .25, .6]], [0xfff1df, 1.4, [.4, .6, -.8]], [0xf1e6d2, .5, [.05, -1, .08]]]
-    : [[0xfff4e2, 1.6, [.55, 1, .8]], [0xdfe8ff, .4, [-.9, .15, .55]], [0xfff0dd, .7, [-.4, .55, -1]], [0xf1e6d2, 1.5, [.05, -1, .08]]];
-  for (const [colour, power, position] of lighting) {
+  // The third and fourth lights are behind the bag, so a design on its back is as readable as one on the front.
+  for (const [colour, power, position] of [[0xfff4e2, 1.6, [.55, 1, .8]], [0xdfe8ff, .4, [-.9, .15, .55]], [0xfff4e2, 2.3, [-.4, .7, -1]], [0xdfe8ff, 1, [.9, .15, -.55]], [0xf1e6d2, 1.5, [.05, -1, .08]]]) {
     const light = new THREE.DirectionalLight(colour, power);
     light.position.set(...position); scene.add(light);
   }
   const pivot = new THREE.Group(); scene.add(pivot);
-  let body, spout, handleGroup, baseHeight = .28, ready = false, pending = false, failed = false;
+  let body, spout, handleGroup, baseHeight = .28, frameTall = .28, frameWide = .17, widthFit = 1.3, ready = false, pending = false, failed = false;
   const spoutHome = new THREE.Vector3();
   let variant = 'side', wantedVariant = 'side'; // where the spout sits: on the top corner, or centred
-  const shape = { bodyW: 1, bodyH: 1, spoutW: 1, straightSides: 0 };
+  const shape = { bodyW: 1, bodyH: 1, straightSides: 0 };
+  // Real millimetres. The widest bag in the range is drawn at the model's own width, and the rest in proportion to it.
+  const bagSpec = { nozzle: 10, length: 110, width: 0, widest: 110 };
+  // REPACK's bags, spouts and caps are white in its product photos.
+  const SPOUT_COLOUR = 0xf4f2ec, CAP_COLOUR = 0xf4f2ec;
+  const BASE_SHARE = .44; // the most of a bag's width the spout's welded base may take up
+  let seat = null, fitment = null, fitted = '', spoutMaterials = null, unit = .0015, viewCentre = .14, floorY = 0, centreX = 0;
   let handleEnabled = false;
   // Straight sides are a morph target on the body: 0 = natural curve, 1 = straight.
-  let sideMorph = null, spoutShiftX = 0, sideMix = 0, sideGoal = 0, sideFrame = 0;
-  const baseAngle = interactive ? 32 : 34;
+  let sideMorph = null, sideMix = 0, sideGoal = 0, sideFrame = 0;
+  const baseAngle = interactive ? 32 : 15;
   const baseTilt = -9;
   let angle = baseAngle;
   let tilt = baseTilt;
@@ -59,15 +65,24 @@ async function createView(mount) {
   const ZOOM_MIN = 1, ZOOM_MAX = 3;
   let zoom = 1, zoomGoal = 1, zoomFrame = 0, panX = 0, panY = 0;
   // Opening the spout: the cap unscrews and lifts off along the spout's axis, exposing the mouth.
-  const OPEN_LIFT = .026, OPEN_TURNS = 2, OPEN_MS = 1000;
-  let cap = null, bore = null, openMix = 0, openGoal = 0, openFrom = 0, openStart = 0, openDuration = OPEN_MS, openFrame = 0;
-  let currentColour = heroView ? 0xf0e7d5 : 0xe9dfc8;
+  const OPEN_TURNS = 2, OPEN_MS = 1000;
+  let cap = null, openMix = 0, openGoal = 0, openFrom = 0, openStart = 0, openDuration = OPEN_MS, openFrame = 0;
+  // The films REPACK offers. Opacity below 1 is a see-through film.
+  const FILMS = {
+    white: { colour: 0xf1eee7, seal: 0xe6e3da, opacity: 1, roughness: .3, metalness: 0 },
+    clear: { colour: 0xeef2f1, seal: 0xe2e8e6, opacity: .34, roughness: .12, metalness: 0 },
+    kraft: { colour: 0xb89468, seal: 0xa88459, opacity: 1, roughness: .82, metalness: 0 },
+    alufoil: { colour: 0xc6c9cc, seal: 0xb7babe, opacity: 1, roughness: .5, metalness: .85 }
+  };
+  const STAGE = new THREE.Color(0xe4e0d3); // the viewer's own backdrop, used behind a saved picture
+  // `art` is the customer's own image and where it sits on the bag, as shares of the bag's width and height.
+  let filmName = 'white', art = null, faces = [], sealMaterial = null, sheetAspect = 1.6;
+  const currentColour = FILMS.white.colour;
   const bodyMaterials = [];
   const controls = interactive ? mount.parentElement.querySelector('.rotation-controls') : null;
   function fail() {
     failed = true; ready = false; mount.classList.remove('is-ready');
     if (controls) controls.hidden = true;
-    if (heroView) mount.parentElement.querySelector('[data-hero-motion]')?.setAttribute('hidden', '');
   }
   renderer.domElement.addEventListener('webglcontextlost', event => { event.preventDefault(); fail(); });
   function draw() {
@@ -78,8 +93,8 @@ async function createView(mount) {
     renderer.setSize(width, height, false);
     camera.aspect = width / height; camera.updateProjectionMatrix();
     camera.position.setFromSphericalCoords(viewDistance(width, height), Math.PI / 2 + tilt * Math.PI / 180, angle * Math.PI / 180);
-    camera.position.y += baseHeight * .51;
-    camera.lookAt(0, baseHeight * .51, 0);
+    camera.position.y += viewCentre;
+    camera.lookAt(0, viewCentre, 0);
     if (handleGroup) {
       const frontFacing = Math.cos(angle * Math.PI / 180) >= 0;
       handleGroup.userData.front.visible = frontFacing;
@@ -92,40 +107,148 @@ async function createView(mount) {
     mount.classList.add('is-ready');
   }
   function requestDraw() { if (!pending && !failed) { pending = true; requestAnimationFrame(draw); } }
-  function viewDistance(width, height) { return baseHeight * (heroView ? 2.6 : 2.95) * Math.max(1, height / width * .82) / zoom; }
+  // Far enough back to fit the framed height, or the framed width where the view is narrow.
+  function viewDistance(width, height) { return 2.95 * Math.max(frameTall, frameWide * widthFit * height / width) / zoom; }
   function clampPan() {
     const room = baseHeight * .7 * (1 - 1 / zoom); // none at 1x, so the pouch can never be lost off-screen
     panX = Math.max(-room, Math.min(room, panX));
     panY = Math.max(-room, Math.min(room, panY));
   }
+  const seatA = new THREE.Vector3(), seatB = new THREE.Vector3(), seatAlong = new THREE.Vector3(), seatOut = new THREE.Vector3();
+  const seatBasis = new THREE.Matrix4(), FRONT = new THREE.Vector3(0, 0, 1);
   function applyShape() {
     if (body) {
       body.scale.set(shape.bodyW, shape.bodyH, shape.bodyW);
       // Not bodyParts: that list is declared after the model loads, and this can run before.
       body.children.forEach(part => { if (part.morphTargetInfluences) part.morphTargetInfluences[0] = sideMix; });
     }
-    if (spout) {
-      spout.scale.setScalar(shape.spoutW);
-      // The spout rides the shoulder edge as the sides move, then scales with the body.
-      spout.position.set((spoutHome.x + spoutShiftX * sideMix) * shape.bodyW, spoutHome.y * shape.bodyH, spoutHome.z);
+    if (spout && seat) {
+      // The film edge under the spout moves with the body's size and the straight-sides morph. The spout follows it.
+      seatA.lerpVectors(seat.a, seat.aStraight, sideMix); seatB.lerpVectors(seat.b, seat.bStraight, sideMix);
+      seatA.x *= shape.bodyW; seatA.y *= shape.bodyH; seatB.x *= shape.bodyW; seatB.y *= shape.bodyH;
+      seatAlong.subVectors(seatB, seatA).normalize();
+      seatOut.set(-seatAlong.y, seatAlong.x, 0);
+      spout.quaternion.setFromRotationMatrix(seatBasis.makeBasis(seatAlong, seatOut, FRONT));
+      spout.position.addVectors(seatA, seatB).multiplyScalar(.5);
     }
     if (handleGroup) {
       handleGroup.visible = handleEnabled;
       // The handle is meshed to the film and carries its own straight-sides morph, so it stays on the surface.
       handleGroup.traverse(node => { if (node.morphTargetInfluences) node.morphTargetInfluences[0] = sideMix; });
     }
-    bodyMaterials.forEach(material => material.color.setHex(currentColour));
     requestDraw();
   }
+  if (interactive) {
+    document.addEventListener('pouch:film', event => {
+      if (!FILMS[event.detail.film]) return;
+      filmName = event.detail.film;
+      if (ready) paintFilm();
+    });
+    document.addEventListener('pouch:art', event => {
+      art = event.detail.image ? { ...event.detail } : null;
+      if (ready) paintFilm();
+    });
+    // Hands back a picture of the current view, drawn larger than the screen so it is worth sending.
+    document.addEventListener('pouch:snapshot', event => {
+      if (!ready || failed) return;
+      const ratio = renderer.getPixelRatio();
+      scene.background = STAGE;
+      renderer.setPixelRatio(Math.max(ratio, 1400 / Math.max(mount.clientHeight, 1)));
+      draw();
+      event.detail.done(renderer.domElement.toDataURL('image/png'));
+      scene.background = null;
+      renderer.setPixelRatio(ratio);
+      requestDraw();
+    });
+  }
+  /* Paints each face of the bag. A plain film is only a colour. Kraft, or a face carrying the customer's
+     image, is drawn on a canvas the shape of the flat bag and used as that face's texture. */
+  function paintFilm() {
+    const look = FILMS[filmName], clear = look.opacity < 1;
+    const dress = (material, colour, opacity) => {
+      material.color.setHex(colour);
+      material.metalness = look.metalness;
+      material.roughness = material.name === 'Base' ? Math.max(.42, look.roughness) : look.roughness;
+      material.opacity = opacity;
+      material.transparent = clear;
+      material.needsUpdate = true;
+    };
+    bodyMaterials.forEach(material => dress(material, look.colour, clear ? look.opacity + .2 : 1));
+    // Through clear film the spout's welded base shows as what it is: solid plastic.
+    if (clear && spoutMaterials) { dress(spoutMaterials.film, SPOUT_COLOUR, 1); spoutMaterials.film.transparent = false; }
+    if (sealMaterial) dress(sealMaterial, look.seal, clear ? look.opacity + .3 : 1);
+    const aspect = bagSpec.width ? bagSpec.width / bagSpec.length : sheetAspect;
+    faces.forEach(face => {
+      const printed = art && (face.front || art.back);
+      if (!printed && filmName !== 'kraft') {
+        face.material.map = null;
+        dress(face.material, look.colour, look.opacity);
+        return;
+      }
+      const { canvas } = face, context = canvas.getContext('2d');
+      canvas.width = 1024; canvas.height = Math.min(2048, Math.round(1024 * aspect));
+      context.globalAlpha = look.opacity;
+      context.fillStyle = '#' + look.colour.toString(16).padStart(6, '0');
+      context.fillRect(0, 0, canvas.width, canvas.height);
+      context.globalAlpha = 1;
+      if (filmName === 'kraft') paperFibres(context, canvas);
+      if (printed) {
+        const wide = canvas.width * art.size, tall = wide * art.image.naturalHeight / art.image.naturalWidth;
+        context.drawImage(art.image, canvas.width * art.x - wide / 2, canvas.height * (1 - art.y) - tall / 2, wide, tall);
+      }
+      face.texture.needsUpdate = true;
+      face.material.map = face.texture;
+      // The canvas already carries the film's colour and see-through, so the material adds neither.
+      dress(face.material, 0xffffff, 1);
+    });
+    requestDraw();
+  }
+  // Short darker and lighter strokes, the same every time, so kraft reads as paper and not as flat brown.
+  function paperFibres(context, canvas) {
+    let seed = 20261112;
+    const random = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
+    context.lineWidth = 1.4;
+    for (let i = 0; i < 2600; i++) {
+      const x = random() * canvas.width, y = random() * canvas.height, turn = random() * Math.PI, reach = 5 + random() * 16;
+      context.strokeStyle = random() < .5 ? 'rgba(92,62,30,.13)' : 'rgba(236,214,178,.15)';
+      context.beginPath(); context.moveTo(x, y); context.lineTo(x + Math.cos(turn) * reach, y + Math.sin(turn) * reach); context.stroke();
+    }
+  }
   if (interactive) document.addEventListener('pouch:spec', event => {
-    for (const key of Object.keys(shape)) if (Number.isFinite(event.detail[key])) shape[key] = event.detail[key];
+    shape.straightSides = event.detail.straightSides ? 1 : 0;
+    for (const key of Object.keys(bagSpec)) if (event.detail[key] > 0) bagSpec[key] = Number(event.detail[key]);
     handleEnabled = event.detail.handle === 'opposite';
     wantedVariant = event.detail.spout === 'center' ? 'center' : 'side';
-    if (ready && wantedVariant !== variant && assemble(wantedVariant)) syncSpoutButton();
-    currentColour = event.detail.industry === 'beauty' ? 0xcac4d3 : 0xe9dfc8;
+    if (ready) {
+      if (wantedVariant !== variant) { if (!assemble(wantedVariant)) return; }
+      else { sizeBag(); if (fitted !== fitKey()) fitSpout(); }
+      syncSpoutButton();
+    }
     setSideGoal(shape.straightSides ? 1 : 0);
     applyShape();
+    // A different bag is a different shape of sheet, so a printed face is repainted to fit it.
+    if (ready) { frameView(); paintFilm(); }
   });
+  function sizeBag() {
+    unit = (bodyBox.max.x - bodyBox.min.x) / bagSpec.widest; // model units per real millimetre
+    shape.bodyW = bagSpec.length / bagSpec.widest;
+    shape.bodyH = bagSpec.width ? bagSpec.width * unit / (bodyBox.max.y - bodyBox.min.y) : 1;
+  }
+  /* Frames the bag. A small bag is drawn smaller than a large one, but by less than its true share,
+     so the difference in size shows without the smallest bag becoming hard to see. */
+  function frameView() {
+    const naturalHeight = bodyBox.max.y - bodyBox.min.y;
+    const bottom = bodyBox.min.y * shape.bodyH;
+    const top = Math.max(bodyBox.max.y * shape.bodyH, spout.position.y + seatOut.y * fitment.height);
+    const tall = top - bottom, wide = (bodyBox.max.x - bodyBox.min.x) * shape.bodyW;
+    const share = Math.max(tall, shape.bodyW * naturalHeight) / naturalHeight; // this bag against the largest
+    const slack = interactive && share < 1 ? share ** (-2 / 3) : 1;
+    frameTall = tall * slack; frameWide = wide * slack;
+    widthFit = .82 * naturalHeight / (bodyBox.max.x - bodyBox.min.x);
+    baseHeight = Math.max(frameTall, frameWide * widthFit / .82);
+    viewCentre = (top + bottom) / 2;
+    requestDraw();
+  }
   function setSideGoal(goal) {
     sideGoal = goal;
     if (!sideMorph || sideMix === goal) return;
@@ -142,9 +265,10 @@ async function createView(mount) {
   let gltf;
   try { gltf = await model; } catch { renderer.dispose(); environment.dispose(); fail(); return; }
   if (failed) return;
-  /* The model has its spout on a chamfered top corner ("side"). A "center" bag is built from the same file:
-     the corner is filled out symmetrically and the spout is stood upright on the top edge. */
+  /* The model's film has a chamfered top corner for a side spout. A "center" bag is built from the same file
+     by mirroring the square corner onto it. The spout and the base are generated here, not loaded. */
   let bodyParts = [];
+  const bodyBox = new THREE.Box3(); // the body at its natural size, before any bag's proportions are applied
   function assemble(next) {
     variant = next;
     cancelAnimationFrame(openFrame); openFrame = 0;
@@ -154,14 +278,21 @@ async function createView(mount) {
       [].concat(node.material).forEach(material => material.dispose());
     });
     pivot.clear();
+    faces.forEach(face => face.texture.dispose());
+    faces = [];
     bodyMaterials.length = 0;
-    body = spout = handleGroup = cap = bore = null;
-    sideMorph = null; spoutShiftX = 0; openMix = 0; openGoal = 0;
+    body = spout = handleGroup = cap = fitment = seat = sealMaterial = null;
+    sideMorph = null; openMix = 0; openGoal = 0;
     bodyParts = [];
-    const spoutParts = [];
+    const replaced = [];
     const root = gltf.scene.clone(true);
     root.traverse(node => {
       if (!node.isMesh) return;
+      // Older copies of the model file still carry a spout and a base. Both are generated now.
+      if (/spout|cap|flange|tamper/i.test(`${node.name} ${node.parent?.name}`) || /gusset|spout|cap|tamper/i.test(node.material.name || '')) {
+        replaced.push(node);
+        return;
+      }
       node.geometry = node.geometry.clone();
       const packedPosition = node.geometry.getAttribute('position');
       const positionValues = new Float32Array(packedPosition.count * 3);
@@ -174,55 +305,133 @@ async function createView(mount) {
       node.material = node.material.clone();
       const material = node.material;
       const name = material.name || '';
-      if (/front film|back film/i.test(name)) { material.color.setHex(currentColour); bodyMaterials.push(material); }
-      else if (/heat seal/i.test(name)) material.color.setHex(0xded2b8);
-      else if (/gusset/i.test(name)) material.color.setHex(0xeae0ca); // the base is the same film as the body, just in shade
-      else if (heroView && /spout|flange/i.test(name)) material.color.setHex(0xe5ddc9);
-      else if (/cap|spout|flange|tamper/i.test(name)) material.color.setHex(0xbe5f2c);
-      if (/film|seal|gusset/i.test(name)) material.roughness = heroView ? .42 : .3;
-      material.envMapIntensity = heroView ? .45 : .6;
-      const label = `${node.name || ''} ${node.parent?.name || ''} ${name}`;
-      (/spout|cap|flange|tamper/i.test(label) ? spoutParts : bodyParts).push(node);
+      if (/heat seal/i.test(name)) sealMaterial = material;
+      material.roughness = .3;
+      material.envMapIntensity = .6;
+      bodyParts.push(node);
     });
-    if (!bodyParts.length) { fail(); return false; }
+    replaced.forEach(node => node.removeFromParent());
+    const films = bodyParts.filter(part => /front film|back film/i.test(part.material.name || ''));
+    if (!films.length) { fail(); return false; }
     // Preserve transforms from mesh quantisation when regrouping the source model.
     pivot.add(root); root.updateWorldMatrix(true, true);
     body = new THREE.Group(); pivot.add(body);
     bodyParts.forEach(part => body.attach(part));
-    if (variant === 'center') centreTheSpout(bodyParts, spoutParts);
-    straightenBottom(bodyParts);
-    foldBase(bodyParts);
+    if (variant === 'center') mirrorShoulder(bodyParts, films);
+    floorY = straightenBottom(bodyParts);
+    /* Artwork is printed on the flat sheet, so each face is mapped straight across the bag's outline.
+       The back runs the other way, so a design reads correctly from behind as well. */
+    const sheet = new THREE.Box3(); films.forEach(part => sheet.expandByObject(part));
+    sheetAspect = (sheet.max.y - sheet.min.y) / (sheet.max.x - sheet.min.x);
+    faces = films.map(part => {
+      const front = /front film/i.test(part.material.name);
+      const position = part.geometry.getAttribute('position'), uv = new Float32Array(position.count * 2), point = new THREE.Vector3();
+      for (let i = 0; i < position.count; i++) {
+        point.fromBufferAttribute(position, i).applyMatrix4(part.matrixWorld);
+        const across = (point.x - sheet.min.x) / (sheet.max.x - sheet.min.x);
+        uv[i * 2] = front ? across : 1 - across;
+        uv[i * 2 + 1] = (point.y - sheet.min.y) / (sheet.max.y - sheet.min.y);
+      }
+      part.geometry.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+      const canvas = document.createElement('canvas');
+      const texture = new THREE.CanvasTexture(canvas);
+      texture.colorSpace = THREE.SRGBColorSpace;
+      texture.anisotropy = renderer.capabilities.getMaxAnisotropy();
+      return { front, material: part.material, canvas, texture };
+    });
+    const base = buildBase(films);
+    body.add(base); bodyParts.push(base);
     if (interactive) sideMorph = buildSideMorph(bodyParts);
-    const frame = new THREE.Box3();
-    if (spoutParts.length) {
-      const bounds = new THREE.Box3(); spoutParts.forEach(part => bounds.expandByObject(part)); bounds.getCenter(spoutHome);
-      // Average the edge movement over the height the spout occupies on the shoulder.
-      if (sideMorph && variant === 'side') spoutShiftX = (sideMorph.edgeShiftAt(bounds.min.y) + sideMorph.edgeShiftAt(bounds.max.y)) / 2;
-      // A centred spout scales about its weld flange, so it stays seated on the top edge as it grows.
-      if (variant === 'center') spoutHome.copy(centreFlange);
-      spout = new THREE.Group(); spout.position.copy(spoutHome); pivot.add(spout);
-      const inner = new THREE.Group(); inner.position.copy(spoutHome).multiplyScalar(-1); spout.add(inner);
-      spoutParts.forEach(part => inner.attach(part));
-      if (interactive) setupOpening(spoutParts, inner);
-      if (variant === 'center') frame.copy(bounds);
-    }
-    const bounds = new THREE.Box3().setFromObject(body);
+    const bounds = bodyBox.setFromObject(body);
+    seat = findSeat(bounds);
+    spoutHome.addVectors(seat.a, seat.b).multiplyScalar(.5);
+    const film = films[0].material.clone();
+    film.side = THREE.DoubleSide; // the weld sheets are seen from outside on both faces of the bag
+    bodyMaterials.push(film);
+    const plasticLook = { roughness: .46, envMapIntensity: .5, vertexColors: true, side: THREE.DoubleSide };
+    spoutMaterials = {
+      film,
+      body: new THREE.MeshStandardMaterial({ color: SPOUT_COLOUR, ...plasticLook }),
+      cap: new THREE.MeshStandardMaterial({ color: CAP_COLOUR, ...plasticLook })
+    };
+    spout = new THREE.Group(); pivot.add(spout);
     if (interactive) {
       handleGroup = createCarryHandle(bounds);
       body.add(handleGroup);
     }
-    // A standing spout adds height above the body, and the camera has to frame all of it.
-    frame.union(bounds);
-    baseHeight = frame.max.y - frame.min.y;
     sideMix = sideMorph ? sideGoal : 0; // a restored "straight" choice shows immediately, not eased in
-    ready = true; applyShape();
+    sizeBag();
+    fitSpout();
+    ready = true; applyShape(); frameView(); paintFilm();
     return true;
   }
 
-  const centreFlange = new THREE.Vector3();
-  function centreTheSpout(parts, spoutParts) {
+  const fitKey = () => `${bagSpec.nozzle}|${bagSpec.length}|${bagSpec.width}|${bagSpec.widest}`;
+  // Builds the spout for the current nozzle and bag size. A different bag gets a different spout, not a scaled one.
+  function fitSpout() {
+    cancelAnimationFrame(openFrame); openFrame = 0;
+    if (fitment) { spout.remove(fitment.group); fitment.dispose(); }
+    // The chamfer shortens with the bag, and not by the same amount across as up.
+    const edge = new THREE.Vector3().subVectors(seat.b, seat.a).normalize();
+    const room = seat.room * Math.hypot(edge.x * shape.bodyW, edge.y * shape.bodyH);
+    fitment = createSpout({ bore: bagSpec.nozzle, unit, room, widest: bagSpec.length * BASE_SHARE / 2, materials: spoutMaterials });
+    spout.add(fitment.group);
+    fitted = fitKey();
+    cap = fitment.cap; openMix = 0; openGoal = 0;
+    if (interactive) document.dispatchEvent(new CustomEvent('pouch:fit', { detail: { listed: bagSpec.nozzle, drawn: fitment.bore } }));
+  }
+
+  /* Finds the film edge the spout is welded into: the chamfered corner, or the middle of the top edge.
+     Returns two points on it, where they go when the sides straighten, and the room either side. */
+  function findSeat(bounds) {
+    const straightened = point => sideMorph ? new THREE.Vector3(sideMorph.deformX(point.x, point.y), point.y, 0) : point.clone();
+    const between = (a, b, room) => ({ a, b, aStraight: straightened(a), bStraight: straightened(b), room });
+    if (variant === 'center') {
+      const reach = (bounds.max.x - bounds.min.x) * .12;
+      return between(new THREE.Vector3(centreX - reach, bounds.max.y, 0), new THREE.Vector3(centreX + reach, bounds.max.y, 0), (bounds.max.x - bounds.min.x) * .42);
+    }
+    const BINS = 160, minY = bounds.min.y, binHeight = (bounds.max.y - minY) / BINS;
+    const left = new Array(BINS).fill(Infinity), world = new THREE.Vector3();
+    bodyParts.forEach(part => {
+      part.updateWorldMatrix(true, false);
+      const position = part.geometry.getAttribute('position');
+      for (let i = 0; i < position.count; i++) {
+        world.fromBufferAttribute(position, i).applyMatrix4(part.matrixWorld);
+        const bin = THREE.MathUtils.clamp(Math.floor((world.y - minY) / binHeight), 0, BINS - 1);
+        if (world.x < left[bin]) left[bin] = world.x;
+      }
+    });
+    // The chamfer is where the left edge runs inward faster than it climbs. The side wall only leans a little.
+    const steep = i => Number.isFinite(left[i]) && Number.isFinite(left[i + 1]) && (left[i + 1] - left[i]) / binHeight > .5;
+    let first = -1, last = -1;
+    for (let i = Math.floor(BINS * .5); i < BINS - 1; i++) if (steep(i)) { if (first < 0) first = i; last = i + 1; }
+    if (first < 0) { first = Math.floor(BINS * .82); last = BINS - 1; }
+    const at = t => {
+      const bin = Math.round(THREE.MathUtils.lerp(first, last, t));
+      return new THREE.Vector3(left[bin], minY + (bin + .5) * binHeight, 0);
+    };
+    const lower = at(.25), upper = at(.75);
+    const along = upper.clone().sub(lower).normalize();
+    const middle = lower.clone().add(upper).multiplyScalar(.5);
+    const half = lower.distanceTo(upper); // the two points sit a quarter in from each end, so this is half the chamfer
+    // Seat the spout on the outermost point of the edge, so no film stands above the weld.
+    const outward = new THREE.Vector3(-along.y, along.x, 0), offset = new THREE.Vector3();
+    let proud = 0;
+    bodyParts.forEach(part => {
+      const position = part.geometry.getAttribute('position');
+      for (let i = 0; i < position.count; i++) {
+        offset.fromBufferAttribute(position, i).applyMatrix4(part.matrixWorld).sub(middle);
+        if (Math.abs(offset.dot(along)) < half) proud = Math.max(proud, offset.dot(outward));
+      }
+    });
+    middle.addScaledVector(outward, proud);
+    return between(middle.clone().addScaledVector(along, -half * .5), middle.clone().addScaledVector(along, half * .5), half * .96);
+  }
+
+  /* A centre-spout bag has no chamfered corner. Its upper left is rebuilt as a mirror image of the upper
+     right, outline and bulge both, so nothing of the old corner is left in the film. */
+  function mirrorShoulder(parts, films) {
     body.updateWorldMatrix(true, true);
-    const films = parts.filter(part => /front film|back film/i.test(part.material.name));
     const box = new THREE.Box3(); films.forEach(part => box.expandByObject(part));
     const minY = box.min.y, topY = box.max.y, height = topY - minY;
     const BINS = 96, binHeight = height / BINS;
@@ -240,70 +449,48 @@ async function createView(mount) {
     });
     for (let i = BINS - 2; i >= 0; i--) if (!Number.isFinite(left[i])) { left[i] = left[i + 1]; right[i] = right[i + 1]; }
     for (let i = 1; i < BINS; i++) if (!Number.isFinite(left[i])) { left[i] = left[i - 1]; right[i] = right[i - 1]; }
-    const centreY = index => minY + (index + .5) * binHeight;
     const sample = (profile, y) => {
       const at = THREE.MathUtils.clamp((y - minY) / binHeight - .5, 0, BINS - 1);
       const lower = Math.floor(at);
       return THREE.MathUtils.lerp(profile[lower], profile[Math.min(BINS - 1, lower + 1)], at - lower);
     };
 
-    // Where the left edge leaves the straight wall and starts running toward the spout.
-    const wall = sample(left, minY + height * .6);
-    let start = topY;
-    for (let i = Math.floor(BINS * .6); i < BINS; i++) if (left[i] > wall + height * .01) { start = centreY(i); break; }
-    const middle = (sample(left, start) + sample(right, start)) / 2;
-    const blend = height * .03;
-    // Mirror the right edge across the middle, easing in over a few millimetres so no kink shows.
-    const targetLeft = y => {
-      const l = sample(left, y), mirrored = 2 * middle - sample(right, y);
-      return l + (mirrored - l) * THREE.MathUtils.clamp((y - (start - blend)) / blend, 0, 1);
-    };
+    // The change eases in over the upper half, so the lower body keeps its own shape and no step shows.
+    const from = minY + height * .5, full = minY + height * .64;
+    const ease = y => { const t = THREE.MathUtils.clamp((y - from) / (full - from), 0, 1); return t * t * (3 - 2 * t); };
+    const middle = (sample(left, from) + sample(right, from)) / 2;
+    const targetLeft = y => THREE.MathUtils.lerp(sample(left, y), 2 * middle - sample(right, y), ease(y));
+    // Read before anything moves: the right side's bulge is what the left side is given.
+    const surface = surfaceSampler(films);
+    const SEAM = height * .06; // the mirrored bulge fades out toward the middle, where both halves already agree
     parts.forEach(part => {
       part.updateWorldMatrix(true, false);
       const inverseWorld = part.matrixWorld.clone().invert();
       const position = part.geometry.getAttribute('position');
+      const name = part.material.name || '';
+      const bulge = /front film/i.test(name) ? surface.front : /back film/i.test(name) ? surface.back : null;
       for (let index = 0; index < position.count; index++) {
         local.fromBufferAttribute(position, index);
         world.copy(local).applyMatrix4(part.matrixWorld);
-        if (world.y > start - blend) {
-          const l = sample(left, world.y), r = sample(right, world.y), tl = targetLeft(world.y);
-          world.x = tl + (world.x - l) * (r - tl) / Math.max(r - l, 1e-6);
-          position.setXYZ(index, ...world.applyMatrix4(inverseWorld).toArray());
+        if (world.y <= from) continue;
+        const l = sample(left, world.y), r = sample(right, world.y), tl = targetLeft(world.y);
+        world.x = tl + (world.x - l) * (r - tl) / Math.max(r - l, 1e-6);
+        if (bulge && world.x < middle) {
+          const weight = ease(world.y) * THREE.MathUtils.clamp((middle - world.x) / SEAM, 0, 1);
+          world.z = THREE.MathUtils.lerp(world.z, bulge(2 * middle - world.x, world.y), weight);
         }
+        position.setXYZ(index, ...world.applyMatrix4(inverseWorld).toArray());
       }
       position.needsUpdate = true;
       part.geometry.computeBoundingBox(); part.geometry.computeBoundingSphere();
     });
 
-    // Stand the spout upright with its weld flange on the top edge, at the middle.
-    const find = pattern => spoutParts.find(part => pattern.test(part.name));
-    const flangePart = find(/flange/i), capPart = find(/^cap/i);
-    if (!flangePart || !capPart) return;
-    const centreOf = part => new THREE.Box3().setFromObject(part).getCenter(new THREE.Vector3());
-    spoutParts.forEach(part => part.updateWorldMatrix(true, false));
-    const flange = centreOf(flangePart);
-    const axis = centreOf(capPart).sub(flange).normalize();
-    const upright = new THREE.Quaternion().setFromUnitVectors(axis, new THREE.Vector3(0, 1, 0));
-    centreFlange.set(middle, topY + height * .004, 0);
-    const move = new THREE.Matrix4()
-      .makeTranslation(centreFlange.x, centreFlange.y, centreFlange.z)
-      .multiply(new THREE.Matrix4().makeRotationFromQuaternion(upright))
-      .multiply(new THREE.Matrix4().makeTranslation(-flange.x, -flange.y, -flange.z));
-    spoutParts.forEach(part => {
-      // Bake the whole move into the vertices so the part's own transform can go back to identity.
-      part.geometry.applyMatrix4(part.matrixWorld.clone().premultiply(move));
-      part.removeFromParent();
-      part.position.set(0, 0, 0); part.quaternion.identity(); part.scale.set(1, 1, 1);
-      part.updateMatrix();
-      pivot.add(part);
-      part.updateWorldMatrix(true, false);
-    });
+    centreX = middle;
   }
   if (!assemble(wantedVariant)) return;
   new ResizeObserver(requestDraw).observe(mount);
   document.addEventListener('visibilitychange', requestDraw);
   if (heroView) {
-    addHeroGroundShadow();
     setupHeroMotion();
     return;
   }
@@ -516,7 +703,6 @@ async function createView(mount) {
     });
 
     return {
-      edgeShiftAt: y => targetLeft(y) - sample(left, y),
       // Where the straight-sides morph sends a point of the body, so things laid on the film can follow it.
       deformX: (x, y) => {
         const l = sample(left, y), r = sample(right, y), tl = targetLeft(y);
@@ -601,62 +787,12 @@ async function createView(mount) {
     return group;
   }
 
-  /* The cap is a separate mesh already, so opening it is just a transform: turn about the spout's own
-     axis while sliding out along it, like a thread. Nothing is downloaded and no geometry is added,
-     apart from a small dark bore: the neck is a solid disc at its mouth, so without one the open
-     spout would look like a plug. */
-  function setupOpening(parts, inner) {
-    const named = pattern => parts.find(part => pattern.test(part.name));
-    const capPart = named(/^cap/i), neckPart = named(/neck/i), flangePart = named(/flange/i), ringPart = named(/tamper/i);
-    if (!capPart || !neckPart || !flangePart) return;
-    // Inside `inner`, coordinates match the model's own, so world boxes measured now are in the right space.
-    const centreOf = part => new THREE.Box3().setFromObject(part).getCenter(new THREE.Vector3());
-    const flange = centreOf(flangePart), capCentre = centreOf(capPart);
-    const axis = capCentre.clone().sub(flange).normalize(); // out of the pouch, along the spout
-
-    // How far out along the axis a part reaches, and how wide it is there.
-    const point = new THREE.Vector3(), offset = new THREE.Vector3();
-    const alongOf = v => offset.copy(v).sub(flange).dot(axis);
-    const extent = part => {
-      part.updateMatrix();
-      const position = part.geometry.getAttribute('position');
-      let top = -Infinity, radius = 0;
-      for (let i = 0; i < position.count; i++) top = Math.max(top, alongOf(point.fromBufferAttribute(position, i).applyMatrix4(part.matrix)));
-      for (let i = 0; i < position.count; i++) {
-        point.fromBufferAttribute(position, i).applyMatrix4(part.matrix);
-        const along = alongOf(point);
-        if (along < top - .0002) continue;
-        radius = Math.max(radius, offset.copy(point).sub(flange).addScaledVector(axis, -along).length());
-      }
-      return { top, radius };
-    };
-    /* The tamper ring's top face is a solid disc standing 0.8mm proud of the neck's mouth, so it is what
-       an open spout actually shows: the bore has to sit on that face, or it would be buried inside it. */
-    const neck = extent(neckPart), collar = ringPart ? extent(ringPart) : neck;
-    const top = collar.top, mouthRadius = neck.radius;
-    const boreRadius = mouthRadius * .64;
-    bore = new THREE.Group();
-    bore.add(
-      new THREE.Mesh(new THREE.CircleGeometry(boreRadius, 40), new THREE.MeshBasicMaterial({ color: 0x241c15, side: THREE.DoubleSide })),
-      new THREE.Mesh(new THREE.RingGeometry(boreRadius, mouthRadius * .76, 40), new THREE.MeshBasicMaterial({ color: 0x6d4223, side: THREE.DoubleSide }))
-    );
-    bore.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), axis);
-    bore.position.copy(flange).addScaledVector(axis, top + mouthRadius * .012); // just proud of the disc, so it never z-fights
-    bore.visible = false;
-    inner.add(bore);
-
-    capPart.updateMatrix();
-    cap = { part: capPart, position0: capPart.position.clone(), quaternion0: capPart.quaternion.clone(), centre: capCentre, axis };
-  }
-
-  const openTurn = new THREE.Quaternion();
+  // The cap unscrews: it turns about the spout's own axis while sliding out along it, like a thread.
   function applyOpen() {
     if (!cap) return;
     const lift = openMix * openMix * (3 - 2 * openMix); // slow while it is still on the thread, quick once clear
-    openTurn.setFromAxisAngle(cap.axis, openMix * OPEN_TURNS * Math.PI * 2);
-    cap.part.quaternion.copy(openTurn).multiply(cap.quaternion0);
-    cap.part.position.copy(cap.position0).sub(cap.centre).applyQuaternion(openTurn).add(cap.centre).addScaledVector(cap.axis, OPEN_LIFT * lift);
-    bore.visible = openMix > .12;
+    cap.rotation.y = openMix * OPEN_TURNS * Math.PI * 2;
+    cap.position.y = fitment.travel * lift;
     requestDraw();
   }
   function syncSpoutButton() {
@@ -664,7 +800,8 @@ async function createView(mount) {
     if (!button) return;
     button.hidden = !cap;
     button.setAttribute('aria-pressed', String(openGoal === 1));
-    button.textContent = openGoal ? 'Close spout' : 'Open spout';
+    const text = window.RepackText ?? { openSpout: 'Open spout', closeSpout: 'Close spout' };
+    button.textContent = openGoal ? text.closeSpout : text.openSpout;
   }
   function setOpen(goal) {
     goal = goal ? 1 : 0;
@@ -690,7 +827,7 @@ async function createView(mount) {
   function overSpout(clientX, clientY) {
     if (!cap || !ready) return false;
     camera.updateMatrixWorld();
-    hitBox.setFromObject(spout);
+    hitBox.setFromObject(fitment.plastic); // not the weld sheets, which run well down into the bag
     hitBox.getCenter(hitCentre); hitBox.getSize(hitSize);
     const rect = renderer.domElement.getBoundingClientRect();
     const toScreen = world => { const p = world.clone().project(camera); return [(p.x * .5 + .5) * rect.width, (-p.y * .5 + .5) * rect.height]; };
@@ -805,102 +942,93 @@ async function createView(mount) {
     return geometry;
   }
 
-  /* Gives the base the folded look of a real gusseted pouch bottom.
-
-     straightenBottom flattens the base to one plane, which is clean but reads as
-     a blank disc. A real base is a sheet folded inward along its centre line, with
-     a diagonal crease running from each end of that fold out to the corners: a
-     hip roof seen from underneath. So the base is lifted into that shape, and the
-     creases are darkened the way the film shadows itself along a fold.
-
-     The relief is zero all along the rim, so it still meets the film's bottom edge
-     flush, and it only rises into the pouch, so nothing shows from the sides. */
-  function foldBase(parts) {
-    const gusset = parts.filter(part => /gusset/i.test(part.material.name || ''));
-    if (!gusset.length) return;
+  /* The base is generated, not loaded: a sheet folded up into the bag along its centre line, with a hip at
+     each end. It meets the film's bottom edge all the way round and tucks under it, so no gap can open. */
+  function buildBase(films) {
     body.updateWorldMatrix(true, true);
-    const box = new THREE.Box3().setFromObject(body);
-    const bodyHeight = box.max.y - box.min.y;
-    const base = new THREE.Box3();
-    gusset.forEach(part => base.expandByObject(part));
-    const cx = (base.min.x + base.max.x) / 2, cz = (base.min.z + base.max.z) / 2;
-    const reach = (base.max.x - base.min.x) / 2;
-    const RISE = bodyHeight * .05;       // how far the ridge is pushed up into the pouch
-    const END = reach * .55;             // how much of each end is taken up by the corner creases
-    const FOLD_WIDTH = bodyHeight * .009; // softness of the darkening along a crease
-    const FOLD_DARK = .36;
-    const FACET_LIGHT = .3;              // the two slopes face different ways, so they catch light differently
-    const world = new THREE.Vector3(), moved = new THREE.Vector3();
+    const box = new THREE.Box3(); films.forEach(part => box.expandByObject(part));
+    const height = box.max.y - box.min.y;
+    const RISE = height * .065;   // how far the centre fold stands up inside the bag
+    const HIP = .5;               // share of each half taken up by the hip at that end
+    const SOFT = height * .0022;  // half-width of the flat left along a crease, which reads as a soft fold
+    const TUCK = height * .0011, MARGIN = height * .006; // the rim carries on under the film, a hair above it
 
-    // The base's outline is a lens: how far front-to-back it reaches at each distance from the middle.
-    const BINS = 32, depth = new Array(BINS).fill(0);
-    gusset.forEach(part => {
+    // The inner edge of the film's flattened bottom band, front and back, across the width.
+    const BINS = 120, binWidth = (box.max.x - box.min.x) / BINS;
+    const front = new Array(BINS).fill(Infinity), back = new Array(BINS).fill(-Infinity);
+    const world = new THREE.Vector3();
+    films.forEach(part => {
       part.updateWorldMatrix(true, false);
+      const isFront = /front film/i.test(part.material.name);
       const position = part.geometry.getAttribute('position');
       for (let i = 0; i < position.count; i++) {
         world.fromBufferAttribute(position, i).applyMatrix4(part.matrixWorld);
-        const bin = THREE.MathUtils.clamp(Math.floor(Math.abs(world.x - cx) / reach * BINS), 0, BINS - 1);
-        depth[bin] = Math.max(depth[bin], Math.abs(world.z - cz));
+        if (world.y > floorY + 1e-5) continue;
+        const bin = THREE.MathUtils.clamp(Math.floor((world.x - box.min.x) / binWidth), 0, BINS - 1);
+        if (isFront) front[bin] = Math.min(front[bin], world.z); else back[bin] = Math.max(back[bin], world.z);
       }
     });
-    for (let i = BINS - 2; i >= 0; i--) depth[i] = Math.max(depth[i], depth[i + 1] * .999); // no gaps toward the tips
-    const depthAt = ax => {
-      const at = THREE.MathUtils.clamp(ax / reach * BINS - .5, 0, BINS - 1), lower = Math.floor(at);
-      return THREE.MathUtils.lerp(depth[lower], depth[Math.min(BINS - 1, lower + 1)], at - lower);
+    const found = i => Number.isFinite(front[i]) && Number.isFinite(back[i]);
+    let first = 0, last = BINS - 1;
+    while (first < last && !found(first)) first++;
+    while (last > first && !found(last)) last--;
+    for (let i = first + 1; i < last; i++) if (!found(i)) { front[i] = front[i - 1]; back[i] = back[i - 1]; }
+    const edge = (profile, x) => {
+      const at = THREE.MathUtils.clamp((x - box.min.x) / binWidth - .5, first, last);
+      const lower = Math.min(Math.floor(at), last - 1);
+      return THREE.MathUtils.lerp(profile[lower], profile[lower + 1], at - lower);
     };
+    const x0 = box.min.x + (first + .5) * binWidth, x1 = box.min.x + (last + .5) * binWidth;
+    const cx = (x0 + x1) / 2, reach = (x1 - x0) / 2;
 
-    gusset.forEach(part => {
-      const old = part.geometry;
-      // Unindexed, so each facet keeps its own normal and the creases stay crisp instead of smoothing over.
-      const geometry = old.toNonIndexed();
-      old.dispose();
-      part.geometry = geometry;
-      const position = geometry.getAttribute('position');
-      const inverseWorld = part.matrixWorld.clone().invert();
-      const colours = new Float32Array(position.count * 3);
-      for (let i = 0; i < position.count; i++) {
-        world.fromBufferAttribute(position, i).applyMatrix4(part.matrixWorld);
-        const ax = Math.abs(world.x - cx), az = Math.abs(world.z - cz);
-        const d = depthAt(ax);
-        const across = d > 1e-5 ? THREE.MathUtils.clamp(1 - az / d, 0, 1) : 0; // 0 on the rim, 1 on the centre line
-        const along = Math.min(1, THREE.MathUtils.clamp((reach - ax) / END, 0, 1));
-        world.y += RISE * Math.min(across, along);
-        // The crease is wherever the two slopes meet, measured in millimetres-ish across the base.
-        const fold = Math.abs(across - along) * d;
-        const shade = 1 - FOLD_DARK * Math.exp(-((fold / FOLD_WIDTH) ** 2));
-        colours[i * 3] = colours[i * 3 + 1] = colours[i * 3 + 2] = shade;
-        moved.copy(world).applyMatrix4(inverseWorld);
-        position.setXYZ(i, moved.x, moved.y, moved.z);
+    /* Each column runs front to back: a slope, the hip face (a thin flat along the centre fold, widening
+       into a triangle at each end), then the other slope. Rows bunch up at the creases. */
+    const COLS = 80, SLOPE = [0, .1, .22, .36, .5, .64, .78, .9, .97, 1], FACE = [-.5, 0, .5];
+    const ROWS = SLOPE.length * 2 + FACE.length + 2;
+    const positions = [], colours = [], indices = [];
+    for (let column = -1; column <= COLS + 1; column++) {
+      const u = THREE.MathUtils.clamp(-1 + 2 * column / COLS, -1, 1);
+      const overhang = column < 0 ? -MARGIN : column > COLS ? MARGIN : 0;
+      const x = cx + u * reach;
+      const f = edge(front, x), b = edge(back, x), middle = (f + b) / 2, half = Math.max((f - b) / 2, 1e-5);
+      const along = Math.min(1, (1 - Math.abs(u)) / HIP);
+      const crease = THREE.MathUtils.clamp(Math.max(1 - along, SOFT / half), 0, 1);
+      const rows = [-2, ...SLOPE.map(t => -1 + t * (1 - crease)), ...FACE.map(s => s * crease), ...SLOPE.map(t => 1 - t * (1 - crease)).reverse(), 2];
+      for (const v of rows) {
+        const tucked = Math.abs(v) > 1 || overhang !== 0;
+        const z = Math.abs(v) > 1 ? middle + Math.sign(v) * (half + MARGIN) : middle + v * half;
+        const rise = tucked ? 0 : RISE * Math.max(0, Math.min(1 - Math.max(Math.abs(v), crease), along));
+        positions.push(x + overhang, floorY + (tucked ? TUCK : rise), z);
+        // Film shadows itself along a fold, and less of the floor's light reaches the top of the recess.
+        const fromCrease = Math.abs(Math.abs(v) - crease) * half;
+        const shade = tucked ? 1 : 1 - .3 * Math.exp(-((fromCrease / (SOFT * 2)) ** 2)) - .14 * rise / RISE;
+        colours.push(shade, shade, shade);
       }
-      position.needsUpdate = true;
-      geometry.setAttribute('color', new THREE.BufferAttribute(colours, 3));
-      geometry.deleteAttribute('normal');
-      geometry.computeVertexNormals();
-      const normal = geometry.getAttribute('normal');
-      for (let i = 0; i < position.count; i++) {
-        const facet = .94 + FACET_LIGHT * normal.getZ(i);
-        colours[i * 3] *= facet; colours[i * 3 + 1] *= facet; colours[i * 3 + 2] *= facet;
-      }
-      geometry.computeBoundingBox();
-      geometry.computeBoundingSphere();
-      part.material.vertexColors = true;
-      part.material.needsUpdate = true;
-    });
-    body.updateWorldMatrix(true, true);
+    }
+    for (let column = 0; column < COLS + 2; column++) for (let row = 0; row < ROWS - 1; row++) {
+      const a = column * ROWS + row, b = a + ROWS;
+      indices.push(a, b, a + 1, a + 1, b, b + 1);
+    }
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+    geometry.setAttribute('color', new THREE.Float32BufferAttribute(colours, 3));
+    geometry.setIndex(indices);
+    geometry.computeVertexNormals();
+    const material = new THREE.MeshStandardMaterial({ color: currentColour, roughness: .42, envMapIntensity: .5, vertexColors: true, side: THREE.DoubleSide });
+    material.name = 'Base';
+    bodyMaterials.push(material);
+    return new THREE.Mesh(geometry, material);
   }
 
+  /* Levels the bottom: in the file the bottom edge curls up toward the corners, and a filled pouch stands on a
+     flat rim. The seal sits a hair proud of the film so the two never share a plane. Returns the rim's height. */
   function straightenBottom(parts) {
     body.updateWorldMatrix(true, true);
     const bounds = new THREE.Box3().setFromObject(body);
-    const centre = new THREE.Vector3(), size = new THREE.Vector3();
-    bounds.getCenter(centre); bounds.getSize(size);
     const height = bounds.max.y - bounds.min.y;
     const straightY = bounds.min.y + height * .055;
     const flatTop = bounds.min.y + height * .085;
     const blendTop = bounds.min.y + height * .16;
-    const gussetLift = height * .042;
-    const halfWidth = Math.max(size.x / 2, 1e-6);
-    const halfDepth = Math.max(size.z / 2, 1e-6);
     const worldPoint = new THREE.Vector3();
 
     parts.forEach(part => {
@@ -908,21 +1036,16 @@ async function createView(mount) {
       if (!position) return;
       part.updateWorldMatrix(true, false);
       const inverseWorld = part.matrixWorld.clone().invert();
+      const level = /heat seal/i.test(part.material.name || '') ? straightY - height * .0012 : straightY;
       for (let index = 0; index < position.count; index++) {
         worldPoint.fromBufferAttribute(position, index).applyMatrix4(part.matrixWorld);
         if (worldPoint.y >= blendTop) continue;
-        // The outer front/back edges stay level, giving the pouch its straight
-        // standing line. Film nearer the centre depth lifts into the recessed
-        // V fold seen on a stand-up pouch gusset; the lift tapers at the corners.
-        const depthInset = 1 - THREE.MathUtils.clamp(Math.abs(worldPoint.z - centre.z) / halfDepth, 0, 1);
-        const widthInset = 1 - THREE.MathUtils.clamp(Math.abs(worldPoint.x - centre.x) / halfWidth, 0, 1);
-        const foldedY = straightY + gussetLift * Math.pow(depthInset, 1.25) * Math.pow(widthInset, .35);
         if (worldPoint.y <= flatTop) {
-          worldPoint.y = foldedY;
+          worldPoint.y = level;
         } else {
           const progress = THREE.MathUtils.clamp((worldPoint.y - flatTop) / (blendTop - flatTop), 0, 1);
           const eased = progress * progress * (3 - 2 * progress);
-          worldPoint.y = THREE.MathUtils.lerp(foldedY, worldPoint.y, eased);
+          worldPoint.y = THREE.MathUtils.lerp(level, worldPoint.y, eased);
         }
         worldPoint.applyMatrix4(inverseWorld);
         position.setXYZ(index, worldPoint.x, worldPoint.y, worldPoint.z);
@@ -934,33 +1057,7 @@ async function createView(mount) {
       part.geometry.computeBoundingSphere();
     });
     body.updateWorldMatrix(true, true);
-  }
-
-  function addHeroGroundShadow() {
-    // A feathered contact shadow sits on the actual standing plane, so it stays
-    // beneath the pouch as the camera turns or the layout changes size.
-    const size = 128, pixels = new Uint8Array(size * size * 4);
-    for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
-      const radius = Math.hypot((x + .5) / size * 2 - 1, (y + .5) / size * 2 - 1);
-      const offset = (y * size + x) * 4;
-      pixels[offset] = 55; pixels[offset + 1] = 48; pixels[offset + 2] = 35;
-      pixels[offset + 3] = Math.round(140 * Math.exp(-radius * radius * 3) * Math.max(0, 1 - radius * radius));
-    }
-    const texture = new THREE.DataTexture(pixels, size, size);
-    texture.colorSpace = THREE.SRGBColorSpace;
-    texture.magFilter = texture.minFilter = THREE.LinearFilter;
-    texture.needsUpdate = true;
-    const bounds = new THREE.Box3().setFromObject(body);
-    const centre = bounds.getCenter(new THREE.Vector3());
-    const dimensions = bounds.getSize(new THREE.Vector3());
-    const shadow = new THREE.Mesh(
-      new THREE.PlaneGeometry(dimensions.x * 1.9, dimensions.z * 2.8),
-      new THREE.MeshBasicMaterial({ map: texture, transparent: true, depthWrite: false, toneMapped: false })
-    );
-    shadow.rotation.x = -Math.PI / 2;
-    shadow.position.set(centre.x, bounds.min.y - .0006, centre.z);
-    scene.add(shadow);
-    requestDraw();
+    return straightY;
   }
 
   function setupHeroMotion() {
@@ -971,24 +1068,7 @@ async function createView(mount) {
     let currentYaw = 0;
     let currentPitch = 0;
     let frame = 0;
-    let elapsed = 0;
-    let lastTime = null;
-    let paused = false;
-    const motionButton = mount.parentElement.querySelector('[data-hero-motion]');
-
-    function syncMotionButton() {
-      if (!motionButton) return;
-      motionButton.hidden = reduceMotion.matches || failed;
-      motionButton.textContent = paused ? 'Play motion' : 'Pause motion';
-      motionButton.setAttribute('aria-label', paused ? 'Play product animation' : 'Pause product animation');
-    }
-    syncMotionButton();
-    motionButton?.addEventListener('click', () => {
-      paused = !paused;
-      if (paused) stop();
-      else start();
-      syncMotionButton();
-    });
+    let idleStarted = performance.now();
 
     const observer = new IntersectionObserver(entries => {
       visible = entries[0]?.isIntersecting ?? false;
@@ -998,32 +1078,25 @@ async function createView(mount) {
     observer.observe(mount);
 
     function start() {
-      if (frame || !visible || paused || failed || reduceMotion.matches || document.hidden) return;
+      if (frame || reduceMotion.matches || document.hidden) return;
       frame = requestAnimationFrame(animate);
     }
 
     function stop() {
       if (frame) cancelAnimationFrame(frame);
       frame = 0;
-      lastTime = null;
     }
 
     function animate(time) {
       frame = 0;
-      if (!visible || paused || failed || reduceMotion.matches || document.hidden) return;
+      if (!visible || reduceMotion.matches || document.hidden) return;
 
-      // Eight-second turns reveal the pouch depth within the first few seconds.
-      // Keep the turn running under pointer parallax, and freeze its phase when paused.
-      const delta = lastTime === null ? 0 : Math.min(time - lastTime, 64);
-      lastTime = time;
-      elapsed += delta;
-      const phase = elapsed * Math.PI * 2 / 8000;
-      const idle = Math.sin(phase) * 16;
-      const ease = 1 - Math.exp(-delta / 180);
-      currentYaw += (targetYaw - currentYaw) * ease;
-      currentPitch += (targetPitch - currentPitch) * ease;
+      // The idle motion starts at the resting pose, then travels only four degrees.
+      const idle = pointerActive ? 0 : Math.sin((time - idleStarted) * .00038) * 4;
+      currentYaw += (targetYaw - currentYaw) * .065;
+      currentPitch += (targetPitch - currentPitch) * .065;
       angle = baseAngle + idle + currentYaw;
-      tilt = baseTilt + Math.sin(phase) * 2 + currentPitch;
+      tilt = baseTilt + currentPitch;
       requestDraw();
       frame = requestAnimationFrame(animate);
     }
@@ -1040,13 +1113,15 @@ async function createView(mount) {
       const x = (event.clientX - rect.left) / rect.width - .5;
       const y = (event.clientY - rect.top) / rect.height - .5;
       targetYaw = x * 12;
-      targetPitch = -y * 8;
+      targetPitch = -y * 5;
     });
 
     mount.addEventListener('pointerleave', () => {
       pointerActive = false;
       targetYaw = 0;
       targetPitch = 0;
+      // Restart the sine wave at zero so the model first eases to its original pose.
+      idleStarted = performance.now();
     });
 
     document.addEventListener('visibilitychange', () => document.hidden ? stop() : start());
@@ -1057,12 +1132,11 @@ async function createView(mount) {
         targetYaw = targetPitch = currentYaw = currentPitch = 0;
         angle = baseAngle;
         tilt = baseTilt;
-        elapsed = 0;
         requestDraw();
       } else {
+        idleStarted = performance.now();
         start();
       }
-      syncMotionButton();
     });
   }
 }

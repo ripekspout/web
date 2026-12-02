@@ -1,0 +1,13 @@
+# The site is served by Apache at Rumahweb. If the server already has a .htaccess, add these lines to it instead of replacing it.
+
+# Apache adds "Upgrade: h2,h2c" to ordinary HTTPS responses. Safari on iPhone and iPad can refuse a page that carries it.
+<IfModule mod_headers.c>
+  Header unset Upgrade
+</IfModule>
+
+# Send http:// visits to https://, the address search engines are given.
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+  RewriteCond %{HTTPS} !=on
+  RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
+</IfModule>
