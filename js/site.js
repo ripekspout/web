@@ -6,78 +6,146 @@
     setTimeout(() => URL.revokeObjectURL(url), 30000);
   }
   window.Repack = { download };
-  const toggle = document.querySelector('.menu-toggle'), nav = document.getElementById('primary-nav');
-  function closeMenu(returnFocus = false) {
-    toggle.setAttribute('aria-expanded', 'false'); nav.classList.remove('is-open');
-    if (returnFocus) toggle.focus();
-  }
-  toggle.addEventListener('click', () => {
-    const open = toggle.getAttribute('aria-expanded') !== 'true';
-    toggle.setAttribute('aria-expanded', String(open)); nav.classList.toggle('is-open', open);
-    if (open) nav.querySelector('a').focus();
-  });
-  nav.addEventListener('click', event => { if (event.target.closest('a')) closeMenu(); });
-  document.addEventListener('keydown', event => {
-    if (event.key === 'Escape' && toggle.getAttribute('aria-expanded') === 'true') closeMenu(true);
-  });
-  document.addEventListener('click', event => { if (!event.target.closest('.nav')) closeMenu(); });
-  window.matchMedia('(min-width: 801px)').addEventListener('change', event => { if (event.matches) closeMenu(); });
+  const reduce = window.matchMedia('(prefers-reduced-motion: reduce)');
 
-  // The floating WhatsApp menu is a <details>, so it opens without this script. This only adds the ways to dismiss it.
-  const chat = document.querySelector('.wa-float');
-  if (chat) {
-    document.addEventListener('keydown', event => {
-      if (event.key !== 'Escape' || !chat.open) return;
-      chat.open = false; chat.querySelector('summary').focus();
-    });
-    document.addEventListener('click', event => { if (!event.target.closest('.wa-float')) chat.open = false; });
-    chat.querySelector('.wa-menu').addEventListener('click', () => { chat.open = false; });
+  /* Menu drawer. A modal <dialog>, so focus stays inside and Escape closes it; this adds the slide,
+     closing from the backdrop, and a flick to the right to close it. */
+  const drawer = document.getElementById('menu-drawer');
+  const toggle = document.querySelector('.menu-toggle');
+  const panel = drawer.querySelector('.drawer-panel');
+  function openMenu() {
+    drawer.showModal();
+    toggle.setAttribute('aria-expanded', 'true');
+    requestAnimationFrame(() => drawer.classList.add('is-open'));
   }
+  function closeMenu(immediate = false) {
+    if (!drawer.open) return;
+    toggle.setAttribute('aria-expanded', 'false');
+    drawer.classList.remove('is-open', 'is-dragging');
+    panel.style.transform = '';
+    if (immediate) { drawer.close(); return; }
+    let done = false;
+    const finish = () => { if (!done) { done = true; if (!drawer.classList.contains('is-open')) drawer.close(); } };
+    panel.addEventListener('transitionend', finish, { once: true });
+    setTimeout(finish, 360);
+  }
+  toggle.addEventListener('click', openMenu);
+  drawer.querySelector('.drawer-close').addEventListener('click', () => closeMenu());
+  drawer.addEventListener('cancel', event => { event.preventDefault(); closeMenu(); });
+  drawer.addEventListener('click', event => { if (event.target === drawer) closeMenu(); });
+  // A link closes the menu at once, so the page is free to scroll to the section.
+  drawer.querySelector('.drawer-links').addEventListener('click', event => { if (event.target.closest('a')) closeMenu(true); });
+  window.matchMedia('(min-width: 1181px)').addEventListener('change', event => { if (event.matches) closeMenu(true); });
+  let flick = null;
+  panel.addEventListener('pointerdown', event => {
+    if (event.button !== 0) return;
+    flick = { x: event.clientX, y: event.clientY, moved: 0, lastX: event.clientX, lastTime: event.timeStamp, speed: 0, dragging: false };
+  });
+  panel.addEventListener('pointermove', event => {
+    if (!flick) return;
+    const dx = event.clientX - flick.x, dy = event.clientY - flick.y;
+    if (!flick.dragging) {
+      if (Math.abs(dy) > 10 && Math.abs(dy) > Math.abs(dx)) { flick = null; return; } // a vertical scroll, not a flick
+      if (dx < 8) return;
+      flick.dragging = true;
+      drawer.classList.add('is-dragging');
+      panel.setPointerCapture(event.pointerId);
+    }
+    const elapsed = Math.max(1, event.timeStamp - flick.lastTime);
+    flick.speed = (event.clientX - flick.lastX) / elapsed;
+    flick.lastX = event.clientX; flick.lastTime = event.timeStamp;
+    flick.moved = Math.max(0, dx);
+    if (!reduce.matches) panel.style.transform = `translateX(${flick.moved}px)`;
+  });
+  function endFlick() {
+    if (!flick) return;
+    const { dragging, moved, speed } = flick;
+    flick = null;
+    if (!dragging) return;
+    // A quick flick closes it however short; a slow drag has to cover a third of the panel.
+    if (speed > .3 || moved > panel.offsetWidth / 3) closeMenu();
+    else { drawer.classList.remove('is-dragging'); panel.style.transform = ''; }
+  }
+  panel.addEventListener('pointerup', endFlick);
+  panel.addEventListener('pointercancel', endFlick);
+  // A drag that started on a link must not also follow it.
+  panel.addEventListener('click', event => { if (drawer.classList.contains('is-dragging')) event.preventDefault(); }, true);
 
-  // Switching language keeps the reader where they were, including the bag they had picked.
+  // Switching language keeps the reader where they were, including the bag picked in the 3D view.
   document.querySelectorAll('.lang-switch a:not([aria-current])').forEach(link => link.addEventListener('click', () => {
     const picked = document.querySelector('#config-form [name=bag]:checked');
-    const onBags = !location.hash || location.hash === '#products' || location.hash.startsWith('#bag-');
-    const hash = picked && onBags && window.scrollY > 0 ? `#bag-${picked.value}` : location.hash;
+    const box = document.getElementById('config').getBoundingClientRect();
+    const onConfig = box.top < window.innerHeight / 2 && box.bottom > window.innerHeight / 2;
+    const hash = picked && onConfig ? `#bag-${picked.value}` : location.hash;
     link.href = link.getAttribute('href').split('#')[0] + hash;
   }));
 
+  /* Why spout bags. Wide screens show the four as tabs with one always open; phones show an accordion,
+     one open at a time. Both are the same disclosure buttons. */
+  const reasons = document.getElementById('reasons');
+  const toggles = [...reasons.querySelectorAll('.reason-toggle')];
+  const wide = window.matchMedia('(min-width: 801px)');
+  let active = 0;
+  function showReason(index) {
+    toggles.forEach((button, i) => {
+      const open = i === index;
+      button.setAttribute('aria-expanded', String(open));
+      const body = document.getElementById(button.getAttribute('aria-controls'));
+      body.classList.toggle('is-open', open);
+      body.inert = !open;
+    });
+    if (index >= 0) { active = index; reasons.style.setProperty('--active', index); }
+  }
+  toggles.forEach((button, index) => button.addEventListener('click', () => {
+    const open = button.getAttribute('aria-expanded') === 'true';
+    if (wide.matches) { if (!open) showReason(index); }
+    else showReason(open ? -1 : index);
+  }));
+  // Tabs always show one reason, so coming back from the accordion reopens the last one.
+  wide.addEventListener('change', event => { if (event.matches && !toggles.some(b => b.getAttribute('aria-expanded') === 'true')) showReason(active); });
+
+  /* Enquiry form. Nothing is sent from the page: the message opens in WhatsApp or the email app. */
   const T = window.RepackText.enquiry;
   const form = document.getElementById('quote-form');
   const result = document.getElementById('quote-result');
   const status = document.getElementById('quote-status');
-  const whatsapp = document.getElementById('send-whatsapp');
-  const email = document.getElementById('send-email');
+  const fallback = document.getElementById('quote-fallback');
   // Contact details live in the page; the enquiry links reuse them so they can't drift apart.
   const salesNumber = document.querySelector('[data-contact=whatsapp-sales]').href.split('/').pop().split('?')[0];
   const emailAddress = document.querySelector('[data-contact=email]').textContent.trim();
-  let prepared = '';
-  form.addEventListener('input', () => {
-    result.hidden = true; prepared = '';
-    form.querySelectorAll('input').forEach(input => input.setCustomValidity(''));
+  const required = ['q-product', 'q-name'].map(id => document.getElementById(id));
+  form.addEventListener('input', event => {
+    result.hidden = true;
+    if (required.includes(event.target)) { event.target.setCustomValidity(''); event.target.removeAttribute('aria-invalid'); }
   });
-  form.addEventListener('change', () => { result.hidden = true; prepared = ''; });
   form.addEventListener('submit', event => {
     event.preventDefault();
-    for (const id of ['q-product', 'q-name']) {
-      const field = document.getElementById(id);
-      field.setCustomValidity(field.value.trim() ? '' : window.RepackText.required);
-    }
+    required.forEach(field => {
+      const empty = !field.value.trim();
+      field.setCustomValidity(empty ? window.RepackText.required : '');
+      if (empty) field.setAttribute('aria-invalid', 'true');
+      else field.removeAttribute('aria-invalid');
+    });
     if (!form.reportValidity()) return;
     const data = new FormData(form);
     const bagSelect = document.getElementById('q-bag');
     const bagName = bagSelect.value ? bagSelect.selectedOptions[0].textContent : '';
     const value = key => String(data.get(key) || '').trim();
-    prepared = T.greeting + '\n\n' +
+    const message = T.greeting + '\n\n' +
       [[T.bag, bagName || window.RepackText.notSure], [T.filling, value('product')], [T.quantity, value('quantity') || T.toConfirm], [T.name, value('name')], [T.phone, value('phone') || T.notGiven], [T.email, value('email') || T.notGiven], [T.notes, value('details') || T.none]].map(([label, text]) => `${label}: ${text}`).join('\n');
-    whatsapp.href = `https://wa.me/${salesNumber}?text=${encodeURIComponent(prepared)}`;
-    email.href = `mailto:${emailAddress}?subject=${encodeURIComponent(T.subject + (bagName ? ': ' + bagName : ''))}&body=${encodeURIComponent(prepared)}`;
+    const byEmail = event.submitter?.value === 'email';
+    const url = byEmail
+      ? `mailto:${emailAddress}?subject=${encodeURIComponent(T.subject + (bagName ? ': ' + bagName : ''))}&body=${encodeURIComponent(message)}`
+      : `https://wa.me/${salesNumber}?text=${encodeURIComponent(message)}`;
+    if (byEmail) window.location.href = url;
+    else window.open(url, '_blank', 'noopener');
+    // The new tab can't be detected after opening it with noopener, so the link stays here in case it was blocked.
+    status.textContent = byEmail ? T.openedEmail : T.openedWhatsapp;
+    fallback.href = url;
+    fallback.firstChild.textContent = (byEmail ? T.openEmail : T.openWhatsapp) + ' ';
+    fallback.hidden = false;
     result.hidden = false;
-    status.textContent = T.ready;
-    whatsapp.focus({ preventScroll: true });
-    result.scrollIntoView({ block: 'nearest', behavior: 'auto' });
   });
-  document.getElementById('download-brief').addEventListener('click', () => { if (prepared) download('repack-enquiry.txt', prepared + '\n'); });
-  // Without JavaScript the disabled submit control prevents a native form submission.
-  document.getElementById('quote-submit').disabled = false;
+  // Without JavaScript the disabled buttons prevent a native form submission.
+  form.querySelectorAll('[type=submit]').forEach(button => { button.disabled = false; });
 })();

@@ -74,7 +74,7 @@ async function createView(mount) {
     kraft: { colour: 0xb89468, seal: 0xa88459, opacity: 1, roughness: .82, metalness: 0 },
     alufoil: { colour: 0xc6c9cc, seal: 0xb7babe, opacity: 1, roughness: .5, metalness: .85 }
   };
-  const STAGE = new THREE.Color(0xe4e0d3); // the viewer's own backdrop, used behind a saved picture
+  const STAGE = new THREE.Color(0xdde5da); // the viewer's own backdrop (--sage), used behind a saved picture
   // `art` is the customer's own image and where it sits on the bag, as shares of the bag's width and height.
   let filmName = 'white', art = null, faces = [], sealMaterial = null, sheetAspect = 1.6;
   const currentColour = FILMS.white.colour;
@@ -530,8 +530,33 @@ async function createView(mount) {
   // A press only counts as a click on the spout if it never turned into a drag or a pinch.
   const gesture = { x: 0, y: 0, moved: false, multi: false, time: 0 };
 
+  /* Letting go mid-drag keeps the spin going and lets it run down, like a real object; grabbing it again
+     stops it at once. Speeds are degrees per millisecond, measured over the last moves of the drag. */
+  const spin = { angle: 0, tilt: 0, time: 0, frame: 0 };
+  function stopSpin() { cancelAnimationFrame(spin.frame); spin.frame = 0; spin.angle = spin.tilt = 0; }
+  function stepSpin(time) {
+    const elapsed = Math.min(32, time - spin.time);
+    spin.time = time;
+    angle += spin.angle * elapsed;
+    tilt += spin.tilt * elapsed;
+    // At the tilt limit the bag springs back with a little bounce instead of stopping dead.
+    if (tilt > 75 || tilt < -75) { tilt = Math.max(-75, Math.min(75, tilt)); spin.tilt *= -.2; }
+    const friction = Math.exp(-elapsed / 325);
+    spin.angle *= friction; spin.tilt *= friction;
+    requestDraw();
+    spin.frame = Math.abs(spin.angle) + Math.abs(spin.tilt) > .004 ? requestAnimationFrame(stepSpin) : 0;
+  }
+  function releaseSpin() {
+    if (reduceMotion.matches || performance.now() - spin.time > 80) { spin.angle = spin.tilt = 0; return; }
+    if (Math.abs(spin.angle) + Math.abs(spin.tilt) < .02) return;
+    spin.time = performance.now();
+    spin.frame = requestAnimationFrame(stepSpin);
+  }
+
   mount.addEventListener('pointerdown', event => {
     if (event.button !== 0) return;
+    stopSpin();
+    spin.time = performance.now();
     pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
     mount.classList.add('is-dragging');
     try { mount.setPointerCapture(event.pointerId); } catch { /* not an active pointer */ }
@@ -567,6 +592,11 @@ async function createView(mount) {
         // The camera orbits, so its angles move opposite to the drag: that way the pouch itself follows the pointer.
         angle -= dx * .55;
         tilt = Math.max(-75, Math.min(75, tilt - dy * .42));
+        const now = performance.now(), elapsed = Math.max(1, now - (spin.time || now - 16));
+        // Smoothed, so one jittery move at release doesn't decide the throw.
+        spin.angle = spin.angle * .6 + (-dx * .55 / elapsed) * .4;
+        spin.tilt = spin.tilt * .6 + (-dy * .42 / elapsed) * .4;
+        spin.time = now;
       }
       requestDraw();
     }
@@ -577,7 +607,10 @@ async function createView(mount) {
       // Lifting one finger mid-pinch hands control back to the other, without a jump.
       const [rest] = pointers.values();
       dragging = true; lastX = rest.x; lastY = rest.y;
-    } else dragging = false;
+    } else {
+      if (dragging && !gesture.multi && !event.shiftKey) releaseSpin();
+      dragging = false;
+    }
     if (!pointers.size) mount.classList.remove('is-dragging');
   }
   mount.addEventListener('pointerup', event => {

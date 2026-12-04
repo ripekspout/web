@@ -1,28 +1,29 @@
-/* The bag articles in #products are the single source of truth for every bag's specifications. */
+/* The rows of the spec table in #products are the single source of truth for every bag's specifications. */
 (() => {
   const form = document.getElementById('config-form');
   if (!form) return;
   const T = window.RepackText;
-  const bags = [...form.querySelectorAll('.bag[data-bag]')].map(article => ({
-    id: article.dataset.bag,
-    name: article.dataset.name,
-    length: Number(article.dataset.length),
-    width: Number(article.dataset.width),
-    thickness: Number(article.dataset.thickness),
-    nozzle: Number(article.dataset.nozzle),
-    position: article.dataset.position,
-    handle: article.dataset.handle === '1',
-    photo: article.querySelector('.bag-photo img')?.getAttribute('src'),
-    article
+  const bags = [...document.querySelectorAll('#products tr[data-bag]')].map(row => ({
+    id: row.dataset.bag,
+    name: row.dataset.name,
+    length: Number(row.dataset.length),
+    width: Number(row.dataset.width),
+    thickness: Number(row.dataset.thickness),
+    nozzle: Number(row.dataset.nozzle),
+    position: row.dataset.position,
+    handle: row.dataset.handle === '1',
+    photo: row.querySelector('img')?.getAttribute('src')
   }));
   if (!bags.length) return;
   const bagBox = document.getElementById('bag-options');
   const quoteBag = document.getElementById('q-bag');
+  const configSection = document.getElementById('config');
   const widest = Math.max(...bags.map(bag => bag.length));
   const find = id => bags.find(bag => bag.id === id) ?? bags[0];
+  const linkedBag = location.hash.startsWith('#bag-') ? location.hash.slice(5) : '';
   const state = {
-    // A link to one bag's own address, such as #bag-side-medium, opens the page on that bag.
-    bag: find(location.hash.replace('#bag-', '')).id,
+    // A link to one bag's own address, such as #bag-side-medium, opens the 3D view on that bag.
+    bag: find(linkedBag).id,
     // Browsers restore checked radios on reload, so this is read from the DOM.
     sides: form.querySelector('[name=sides]:checked')?.value ?? 'curved'
   };
@@ -33,9 +34,7 @@
   const note = document.getElementById('preview-note'), plainNote = note.textContent;
   document.addEventListener('pouch:fit', event => {
     const { listed, drawn } = event.detail;
-    note.textContent = drawn < listed - .5
-      ? T.fitNote(Math.round(drawn), listed)
-      : plainNote;
+    note.textContent = drawn < listed - .5 ? T.fitNote(Math.round(drawn), listed) : plainNote;
   });
 
   function tab(bag) {
@@ -43,8 +42,8 @@
     const input = document.createElement('input'); Object.assign(input, { type: 'radio', name: 'bag', value: bag.id, checked: bag.id === state.bag });
     const face = document.createElement('span'); face.className = 'bag-tab-face';
     if (bag.photo) {
-      // Decorative here: the full photo, with its description, is in the bag's own panel.
-      const thumb = document.createElement('img'); Object.assign(thumb, { src: bag.photo, alt: '', width: 56, height: 56 });
+      // Decorative: the bag's name sits right beside it.
+      const thumb = document.createElement('img'); Object.assign(thumb, { src: bag.photo, alt: '', width: 36, height: 46 });
       face.append(thumb);
     }
     const name = document.createElement('span'); name.className = 'bag-tab-name'; name.textContent = bag.name;
@@ -68,8 +67,10 @@
       nozzle: bag.nozzle
     } }));
   }
-  function update() {
-    bags.forEach(bag => { bag.article.hidden = bag.id !== state.bag; });
+  function pickBag(id) {
+    state.bag = find(id).id;
+    form.querySelector(`[name=bag][value="${state.bag}"]`).checked = true;
+    quoteBag.value = state.bag;
     pushToRenderer();
   }
 
@@ -77,24 +78,26 @@
   form.addEventListener('change', event => {
     const input = event.target;
     if (input.name === 'film') { document.dispatchEvent(new CustomEvent('pouch:film', { detail: { film: input.value } })); return; }
-    if (input.name === 'bag') state.bag = input.value;
+    if (input.name === 'bag') { state.bag = input.value; quoteBag.value = input.value; }
     else if (input.name === 'sides') state.sides = input.value;
     else return;
-    update();
+    pushToRenderer();
   });
+  // "View in 3D" in the spec table picks that bag; the link itself scrolls to the 3D view.
+  document.querySelectorAll('[data-pick]').forEach(link => link.addEventListener('click', () => pickBag(link.dataset.pick)));
+  if (linkedBag) requestAnimationFrame(() => configSection.scrollIntoView({ block: 'start', behavior: 'instant' }));
 
   /* Trying a design. The image is read in the browser and painted onto the 3D bag. Nothing is uploaded:
      the customer saves a picture and attaches it to a WhatsApp message themselves. */
-  const card = document.getElementById('design-card');
   const fileInput = document.getElementById('art-file');
-  const sliders = document.getElementById('art-sliders'), actions = document.getElementById('art-actions');
+  const dropZone = document.getElementById('drop-zone');
+  const tools = document.getElementById('art-actions');
   const sizeInput = document.getElementById('art-size'), xInput = document.getElementById('art-x'), yInput = document.getElementById('art-y');
   const backInput = document.getElementById('art-back'), status = document.getElementById('art-status');
   const sendLink = document.getElementById('art-send');
   const salesNumber = document.querySelector('[data-contact=whatsapp-sales]').href.split('/').pop().split('?')[0];
   const filmLabel = () => form.querySelector('[name=film]:checked').nextElementSibling.textContent;
   let artwork = null, artworkUrl = '';
-  card.hidden = false;
 
   function showArtwork() {
     document.dispatchEvent(new CustomEvent('pouch:art', { detail: artwork
@@ -103,12 +106,10 @@
   }
   function setArtwork(image) {
     artwork = image;
-    sliders.hidden = actions.hidden = !image;
+    tools.hidden = !image;
     showArtwork();
   }
-  fileInput.addEventListener('change', () => {
-    const file = fileInput.files[0];
-    fileInput.value = ''; // so choosing the same file again still counts as a change
+  function useFile(file) {
     if (!file) return;
     if (!/^image\/(png|jpeg|webp)$/.test(file.type)) { status.textContent = T.notImage; return; }
     const url = URL.createObjectURL(file), image = new Image();
@@ -117,10 +118,22 @@
       artworkUrl = url;
       status.textContent = T.showing(file.name);
       setArtwork(image);
-      document.getElementById('config-stage').scrollIntoView({ block: 'center', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
     };
     image.onerror = () => { URL.revokeObjectURL(url); status.textContent = T.cannotOpen; };
     image.src = url;
+  }
+  fileInput.addEventListener('change', () => {
+    const file = fileInput.files[0];
+    fileInput.value = ''; // so choosing the same file again still counts as a change
+    useFile(file);
+  });
+  // Dropping a file on the zone does the same as choosing it.
+  dropZone.addEventListener('dragover', event => { event.preventDefault(); dropZone.classList.add('is-over'); });
+  dropZone.addEventListener('dragleave', () => dropZone.classList.remove('is-over'));
+  dropZone.addEventListener('drop', event => {
+    event.preventDefault();
+    dropZone.classList.remove('is-over');
+    useFile(event.dataTransfer.files[0]);
   });
   [sizeInput, xInput, yInput].forEach(input => input.addEventListener('input', showArtwork));
   backInput.addEventListener('change', showArtwork);
@@ -129,12 +142,13 @@
     artworkUrl = '';
     status.textContent = T.removed;
     setArtwork(null);
+    fileInput.focus();
   });
-  // The link opens WhatsApp by itself. The click also saves the picture, in the same step, for the customer to attach.
+  // The link opens WhatsApp by itself. With artwork on the bag, the same click also saves a picture to attach.
   sendLink.addEventListener('click', () => {
-    const bag = current();
-    const message = T.designMessage(bag.name, filmLabel().toLowerCase());
-    sendLink.href = `https://wa.me/${salesNumber}?text=${encodeURIComponent(message)}`;
+    const bag = current(), film = filmLabel().toLowerCase();
+    sendLink.href = `https://wa.me/${salesNumber}?text=${encodeURIComponent(artwork ? T.designMessage(bag.name, film) : T.bagMessage(bag.name, film))}`;
+    if (!artwork) return;
     document.dispatchEvent(new CustomEvent('pouch:snapshot', { detail: { done: picture => {
       const link = document.createElement('a'); link.href = picture; link.download = `repack-design-preview-${bag.id}.png`;
       document.body.append(link); link.click(); link.remove();
@@ -145,23 +159,20 @@
   // A plain outline at real size: what a designer needs to start, until REPACK supplies full production templates.
   document.getElementById('guide-download').addEventListener('click', () => {
     const bag = current(), gap = 20, wide = bag.length, tall = bag.width;
-    const panel = (x, label) => `<rect x="${x}" y="30" width="${wide}" height="${tall}" fill="#fff" stroke="#24271f" stroke-width=".5"/>` +
+    const panel = (x, label) => `<rect x="${x}" y="30" width="${wide}" height="${tall}" fill="#fff" stroke="#0F1F18" stroke-width=".5"/>` +
       `<text x="${x + wide / 2}" y="${30 + tall / 2}" text-anchor="middle" font-size="7">${label}</text>` +
       `<text x="${x + wide / 2}" y="${30 + tall + 7}" text-anchor="middle" font-size="4.5">${wide} mm</text>` +
       `<text x="${x - 3}" y="${30 + tall / 2}" text-anchor="middle" font-size="4.5" transform="rotate(-90 ${x - 3} ${30 + tall / 2})">${tall} mm</text>`;
     const notes = T.guideNotes(positionName(bag).toLowerCase());
     const width = gap * 3 + wide * 2, height = 30 + tall + 16 + notes.length * 7 + 6;
-    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}mm" height="${height}mm" viewBox="0 0 ${width} ${height}" font-family="Arial, sans-serif" fill="#24271f">` +
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}mm" height="${height}mm" viewBox="0 0 ${width} ${height}" font-family="Arial, sans-serif" fill="#0F1F18">` +
       `<text x="${gap}" y="16" font-size="7" font-weight="bold">${T.guideTitle(bag.name)}</text>` +
       panel(gap, T.front) + panel(gap * 2 + wide, T.back) +
       notes.map((line, i) => `<text x="${gap}" y="${30 + tall + 18 + i * 7}" font-size="4.2">${line}</text>`).join('') + '</svg>\n';
     window.Repack.download(`repack-${bag.id}-artwork-size-guide.svg`, svg);
   });
-  form.querySelectorAll('[data-ask]').forEach(link => link.addEventListener('click', () => {
-    quoteBag.value = link.dataset.ask;
-    quoteBag.dispatchEvent(new Event('change', { bubbles: true }));
-  }));
 
+  // One text file with all four bags, as listed in the table.
   function specText(bag) {
     const rows = [
       [T.spec.length, bag.length + ' mm'],
@@ -171,13 +182,13 @@
       [T.spec.position, positionName(bag)],
       [T.spec.handle, bag.handle ? T.yes : T.no]
     ];
-    return `REPACK: ${bag.name}\n` + rows.map(row => row.join(': ')).join('\n') + '\n\n' + T.specFooter + '\n';
+    return bag.name + '\n' + rows.map(row => row.join(': ')).join('\n');
   }
-  form.querySelectorAll('[data-download]').forEach(button => button.addEventListener('click', () => {
-    const bag = find(button.dataset.download);
-    window.Repack.download(`repack-${bag.id}-specs.txt`, specText(bag));
-  }));
+  document.getElementById('spec-download').addEventListener('click', () => {
+    window.Repack.download('repack-spout-bag-specifications.txt', 'REPACK\n\n' + bags.map(specText).join('\n\n') + '\n\n' + T.specFooter + '\n');
+  });
 
-  update();
+  quoteBag.value = linkedBag ? state.bag : '';
+  pushToRenderer();
   window.addEventListener('load', pushToRenderer);
 })();

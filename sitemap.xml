@@ -2,24 +2,40 @@
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">
   <url>
     <loc>https://spout.repackpouch.com/</loc>
-    <lastmod>2026-11-13</lastmod>
+    <lastmod>2026-12-04</lastmod>
     <xhtml:link rel="alternate" hreflang="en" href="https://spout.repackpouch.com/"/>
     <xhtml:link rel="alternate" hreflang="id" href="https://spout.repackpouch.com/id/"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://spout.repackpouch.com/"/>
-    <image:image><image:loc>https://spout.repackpouch.com/assets/products/spout-side-bag-small.jpg</image:loc></image:image>
-    <image:image><image:loc>https://spout.repackpouch.com/assets/products/spout-center-bag-small.jpg</image:loc></image:image>
-    <image:image><image:loc>https://spout.repackpouch.com/assets/products/spout-side-bag-medium.jpg</image:loc></image:image>
-    <image:image><image:loc>https://spout.repackpouch.com/assets/products/spout-side-bag-medium-handle.jpg</image:loc></image:image>
+    <image:image><image:loc>https://spout.repackpouch.com/assets/photos/hero-range.jpg</image:loc></image:image>
+    <image:image><image:loc>https://spout.repackpouch.com/assets/photos/thumb-side-small.jpg</image:loc></image:image>
+    <image:image><image:loc>https://spout.repackpouch.com/assets/photos/thumb-center-small.jpg</image:loc></image:image>
+    <image:image><image:loc>https://spout.repackpouch.com/assets/photos/thumb-side-medium.jpg</image:loc></image:image>
+    <image:image><image:loc>https://spout.repackpouch.com/assets/photos/thumb-side-medium-handle.jpg</image:loc></image:image>
+    <image:image><image:loc>https://spout.repackpouch.com/assets/photos/tile-food.jpg</image:loc></image:image>
+    <image:image><image:loc>https://spout.repackpouch.com/assets/photos/tile-beauty.jpg</image:loc></image:image>
+    <image:image><image:loc>https://spout.repackpouch.com/assets/photos/tile-refill.jpg</image:loc></image:image>
+    <image:image><image:loc>https://spout.repackpouch.com/assets/photos/tile-natural.jpg</image:loc></image:image>
+    <image:image><image:loc>https://spout.repackpouch.com/assets/photos/why-cap-closeup.jpg</image:loc></image:image>
+    <image:image><image:loc>https://spout.repackpouch.com/assets/photos/ordering-handle-pouch.jpg</image:loc></image:image>
+    <image:image><image:loc>https://spout.repackpouch.com/assets/photos/cta-single-pouch.jpg</image:loc></image:image>
   </url>
   <url>
     <loc>https://spout.repackpouch.com/id/</loc>
-    <lastmod>2026-11-13</lastmod>
+    <lastmod>2026-12-04</lastmod>
     <xhtml:link rel="alternate" hreflang="en" href="https://spout.repackpouch.com/"/>
     <xhtml:link rel="alternate" hreflang="id" href="https://spout.repackpouch.com/id/"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://spout.repackpouch.com/"/>
-    <image:image><image:loc>https://spout.repackpouch.com/assets/products/spout-side-bag-small.jpg</image:loc></image:image>
-    <image:image><image:loc>https://spout.repackpouch.com/assets/products/spout-center-bag-small.jpg</image:loc></image:image>
-    <image:image><image:loc>https://spout.repackpouch.com/assets/products/spout-side-bag-medium.jpg</image:loc></image:image>
-    <image:image><image:loc>https://spout.repackpouch.com/assets/products/spout-side-bag-medium-handle.jpg</image:loc></image:image>
+    <image:image><image:loc>https://spout.repackpouch.com/assets/photos/hero-range.jpg</image:loc></image:image>
+    <image:image><image:loc>https://spout.repackpouch.com/assets/photos/thumb-side-small.jpg</image:loc></image:image>
+    <image:image><image:loc>https://spout.repackpouch.com/assets/photos/thumb-center-small.jpg</image:loc></image:image>
+    <image:image><image:loc>https://spout.repackpouch.com/assets/photos/thumb-side-medium.jpg</image:loc></image:image>
+    <image:image><image:loc>https://spout.repackpouch.com/assets/photos/thumb-side-medium-handle.jpg</image:loc></image:image>
+    <image:image><image:loc>https://spout.repackpouch.com/assets/photos/tile-food.jpg</image:loc></image:image>
+    <image:image><image:loc>https://spout.repackpouch.com/assets/photos/tile-beauty.jpg</image:loc></image:image>
+    <image:image><image:loc>https://spout.repackpouch.com/assets/photos/tile-refill.jpg</image:loc></image:image>
+    <image:image><image:loc>https://spout.repackpouch.com/assets/photos/tile-natural.jpg</image:loc></image:image>
+    <image:image><image:loc>https://spout.repackpouch.com/assets/photos/why-cap-closeup.jpg</image:loc></image:image>
+    <image:image><image:loc>https://spout.repackpouch.com/assets/photos/ordering-handle-pouch.jpg</image:loc></image:image>
+    <image:image><image:loc>https://spout.repackpouch.com/assets/photos/cta-single-pouch.jpg</image:loc></image:image>
   </url>
 </urlset>

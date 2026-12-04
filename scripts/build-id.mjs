@@ -48,9 +48,9 @@ function readable(html) {
 const SAME_IN_BOTH = [
   /^[^a-zA-Z]*$/,
   /^[\d\s.,×]+(mm|mic)$/,
-  /^(REPACK Packaging|REPACK|Repack|Menu|EN|ID|WhatsApp|Email|Film|Kraft|Sales|01 \/ RP|R)$/,
+  /^(REPACK Packaging|REPACK|Repack|Menu|EN|ID|WhatsApp|Email|Film|Kraft|Nozzle|mic|Sales)$/,
   /^EN, English$|^ID, Bahasa Indonesia$/,
-  /^Spout (Side|Center) Bag (Small|Medium)( with Handle)?$/,
+  /^(: )?Spout (Side|Center) Bag (Small|Medium)( with Handle)?$/,
   /@|^\+62|^Komplek |^Jl\. |^Sales · |^© |^Tangerang, Banten, Indonesia$/
 ];
 const before = readable(source);

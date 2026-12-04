@@ -1,3 +1,4 @@
+# REPACK spout pouch site: English at /, Indonesian at /id/.
 User-agent: *
 Allow: /
 
