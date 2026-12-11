@@ -1,10 +1,11 @@
-# Design mockups and dev tooling — not part of the deployed site.
-design/
-scripts/
-assets/stand_up_pouch_original.glb
-# Native Android app, private backend configuration, and local build tools.
-android-assistant/
-# Agent configuration and skills.
+# Not part of the deployed site: design work, dev tooling, notes and agent configuration.
 .claude/
 CLAUDE.md
+design/
+scripts/
+wireframe/
+PLAN.md
+PHOTO-SHOTLIST.md
 anti-slop/
+android-assistant/
+assets/stand_up_pouch_original.glb

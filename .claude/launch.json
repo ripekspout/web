@@ -2,10 +2,39 @@
   "version": "0.0.1",
   "configurations": [
     {
-      "name": "spout-site",
+      "name": "site",
+      "runtimeExecutable": "npx",
+      "runtimeArgs": [
+        "--yes",
+        "serve",
+        ".",
+        "-l",
+        "4174"
+      ],
+      "port": 4174
+    },
+    {
+      "name": "wireframe",
+      "runtimeExecutable": "npx",
+      "runtimeArgs": [
+        "--yes",
+        "serve",
+        "wireframe",
+        "-l",
+        "4173"
+      ],
+      "port": 4173
+    },
+    {
+      "name": "scroll-film",
       "runtimeExecutable": "node",
-      "runtimeArgs": ["scripts/dev-server.js"],
-      "port": 5500
+      "runtimeArgs": [
+        "design/scroll-film/render.mjs",
+        "--serve",
+        "--port",
+        "5510"
+      ],
+      "port": 5510
     }
   ]
 }
