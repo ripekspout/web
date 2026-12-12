@@ -109,13 +109,13 @@
 
 <main id="main">
 
-<!-- 01 SCROLL FILM (the hero). A pinned stage plays a pre-rendered image sequence of the bag as the page scrolls:
-     the camera circles it, closes in on the spout and the base, and turns it through the four films. Six chapters of
-     copy fade in over it. The last frame is the 3D configurator's opening view, and the stage shrinks into the
-     configurator's green box, so the film hands over to the live 3D viewer below. The frames are in assets/film/,
-     made by design/scroll-film/render.mjs (its path.js holds the camera path; the data-frames here must match it).
-     js/film.js runs it. Without JavaScript, with reduced motion or with data saver on, it is a plain hero:
-     the first chapter and one still of the bag. -->
+<!-- 01 SCROLL FILM (the hero), as a sideways strip one screen tall. Swiping, sideways scrolling, the arrow buttons or
+     the progress bars move between six chapters of copy, and as they move, a pre-rendered image sequence of the bag
+     plays: the camera circles it, closes in on the spout and the base, and turns it through the four films. The page
+     scrolls past it as normal. The frames are in assets/film/, made by design/scroll-film/render.mjs (its path.js
+     holds the camera path; the data-frames here must match it; data-vh is no longer used). js/film.js runs it.
+     Without JavaScript, with reduced motion or with data saver on, it is a plain hero: the first chapter and one
+     still of the bag. -->
 <section class="sf hero" id="film" aria-labelledby="hero-title">
   <div class="sf-stage">
     <canvas class="sf-canvas" aria-hidden="true"></canvas>
@@ -123,6 +123,7 @@
       <source media="(orientation: portrait)" srcset="/assets/film/mobile/bag_0001.webp" width="900" height="1200">
       <img src="/assets/film/desktop/bag_0001.webp" alt="" width="1280" height="800" fetchpriority="high">
     </picture>
+    <div class="sf-track" aria-hidden="true"></div>
     <div class="wrap sf-copy">
       <div class="sf-chapter sf-intro" data-frames="1-20" data-vh="120" data-bg="#0E3B2E" data-side="0.16" data-copy="left">
         <h1 class="display" id="hero-title">Spout pouch untuk<br>berbagai<br><em>kegunaan.</em></h1>
@@ -161,6 +162,7 @@
         <div class="cta-row"><a href="#products" class="btn btn-lime">Buka tampilan 3D <span class="ic" aria-hidden="true">↓</span></a></div>
       </div>
     </div>
+    <div class="sf-arrows"><button type="button" data-sf-step="-1" aria-label="Sebelumnya"><span aria-hidden="true">←</span></button><button type="button" data-sf-step="1" aria-label="Berikutnya"><span aria-hidden="true">→</span></button></div>
     <div class="sf-progress" aria-hidden="true"><i style="--w:120"><b></b></i><i style="--w:150"><b></b></i><i style="--w:150"><b></b></i><i style="--w:110"><b></b></i><i style="--w:180"><b></b></i><i style="--w:130"><b></b></i></div>
   </div>
 </section>

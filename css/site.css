@@ -50,7 +50,7 @@ h3{font-size:22px;font-weight:600;line-height:1.25}
 
 /* header */
 .top{position:fixed;inset:0 0 auto 0;z-index:100;transition:background .3s,box-shadow .3s}
-.top.scrolled{background:rgba(14,59,46,.94);backdrop-filter:blur(10px);box-shadow:0 1px 0 var(--base-15)}
+.top.scrolled,.sf-light .top{background:rgba(14,59,46,.94);backdrop-filter:blur(10px);box-shadow:0 1px 0 var(--base-15)}
 .top .wrap{display:flex;align-items:center;gap:28px;height:88px;color:var(--base)}
 .brand{display:inline-flex;flex-shrink:0}
 .brand img{height:28px;width:auto}
@@ -450,7 +450,22 @@ html:not(.js) .size-panel-head,html:not(.js) .size-done{display:none}
 .sf-chapter > p{font-size:clamp(17px,1.4vw,20px);max-width:40ch;opacity:.86}
 .sf-films span{display:block}
 .sf-progress{display:none}
-.sf.is-live .sf-stage{position:sticky;top:0;display:block;height:100vh;height:100svh;min-height:0}
+.sf.is-live .sf-stage{position:relative;display:block;height:100vh;height:100svh;min-height:0}
+/* The sideways strip (js/film.js): an empty scroller over the stage that only gives the swipe. The copy lets swipes
+   through to it, except on its links and buttons. */
+.sf-track,.sf-arrows{display:none}
+.sf.is-live .sf-track{display:flex;position:absolute;inset:0;z-index:1;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;scrollbar-width:none;overscroll-behavior-x:contain}
+.sf-track::-webkit-scrollbar{display:none}
+.sf-track > div{flex:0 0 100%;scroll-snap-align:start;scroll-snap-stop:always}
+.sf.is-live .sf-copy{z-index:2;pointer-events:none}
+.sf.is-live .sf-copy a,.sf.is-live .sf-copy button{pointer-events:auto}
+.sf.is-live .sf-arrows{display:flex;gap:10px;position:absolute;z-index:3;top:112px;right:var(--pad)}
+@media (max-width:820px),(orientation:portrait){.sf.is-live .sf-arrows{display:none}} /* phones swipe */
+.sf-arrows button{width:48px;height:48px;border-radius:50%;border:1px solid var(--base-15);background:transparent;cursor:pointer;font-size:18px;transition:background .2s,opacity .2s}
+.sf-arrows button:hover{background:var(--base-15)}
+.sf-arrows button:disabled{opacity:.3;cursor:default;background:transparent}
+.sf.is-light .sf-arrows button{border-color:var(--ink-15)}
+.sf.is-light .sf-arrows button:hover{background:var(--ink-15)}
 .sf.is-live .sf-canvas{display:block}
 .sf.has-frame .sf-still{visibility:hidden}
 .sf.is-live .sf-copy{position:absolute;inset:0;padding-top:0;padding-bottom:0}
@@ -465,6 +480,9 @@ html:not(.js) .size-panel-head,html:not(.js) .size-done{display:none}
 .sf.is-light .sf-stage :focus-visible{outline-color:var(--forest)}
 .sf.is-live .sf-progress{display:flex;gap:6px;position:absolute;left:var(--pad);right:var(--pad);bottom:22px;max-width:calc(var(--max) - 2 * var(--pad));margin:0 auto}
 .sf-progress i{flex:var(--w) 1 0;height:2px;background:var(--base-15)}
+.sf.is-live .sf-progress{z-index:3}
+.sf.is-live .sf-progress i{flex:1 1 0;position:relative;cursor:pointer}
+.sf.is-live .sf-progress i::before{content:"";position:absolute;inset:-12px 0}
 .sf-progress b{display:block;height:100%;background:var(--lime);transform-origin:left;transform:scaleX(0)}
 .sf.is-light .sf-progress b{background:var(--forest)}
 .sf.is-light .sf-progress i{background:var(--ink-15)}
