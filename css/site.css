@@ -461,6 +461,8 @@ html:not(.js) .size-panel-head,html:not(.js) .size-done{display:none}
 .sf.is-live .sf-copy a,.sf.is-live .sf-copy button{pointer-events:auto}
 /* Drag to move (js/film.js, js/lf.js): no snapping while the mouse drags, so the strip follows the pointer */
 .sf-track,.lf-track{cursor:grab;user-select:none}
+.sf-stage > canvas,.sf-copy{transition:opacity .45s var(--ease)}
+.sf-stage.is-restarting > canvas,.sf-stage.is-restarting .sf-copy{opacity:0}
 .sf-track.is-dragging,.lf-track.is-dragging{scroll-snap-type:none;cursor:grabbing}
 .sf.is-live .sf-arrows{display:flex;gap:10px;position:absolute;z-index:3;top:112px;right:var(--pad);opacity:0;pointer-events:none}
 .sf.is-live .sf-arrows:focus-within{opacity:1;pointer-events:auto}

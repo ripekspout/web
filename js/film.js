@@ -5,7 +5,7 @@
    in the HTML says which frames it covers (data-frames), the stage colour (data-bg), where the bag sits across the
    screen (data-side, a share of the width) and which side its copy is on (data-copy). Resting on a chapter shows the
    last frame of its range (the first chapter shows frame 1), and between two chapters the bag slides to its new
-   place while one chapter's copy fades out and the next fades in.
+   place while one chapter's copy fades out and the next fades in. It also moves on by itself, and loops.
 
    Frames load in a sensible order (the first one, then every fourth, then the rest), and until a frame has loaded
    the nearest loaded one is drawn, so moving never waits. Phones and tall screens get the portrait set.
@@ -176,6 +176,30 @@
   bars.forEach((bar, n) => bar.parentElement.addEventListener('click', () => go(n)));
 
   track.addEventListener('scroll', () => { read(); kick(); }, { passive: true });
+
+  /* Moving on by itself: every 6 seconds to the next chapter, and after the last one back to the first, with a quick
+     fade instead of rewinding the film. It waits while the hero is off screen or the tab is hidden, while focus is
+     inside it, and for 9 seconds after someone drags, swipes, scrolls it or clicks a bar. */
+  const AUTO_MS = 6000, HOLD_MS = 9000;
+  let onScreen = true, focused = false, heldUntil = 0;
+  const hold = () => { heldUntil = performance.now() + HOLD_MS; };
+  ['pointerdown', 'wheel', 'touchstart', 'keydown'].forEach(type => stage.addEventListener(type, hold, { passive: true }));
+  root.addEventListener('focusin', () => { focused = true; });
+  root.addEventListener('focusout', () => { focused = false; });
+  new IntersectionObserver(([entry]) => { onScreen = entry.isIntersecting; }).observe(root);
+  function restart() {
+    stage.classList.add('is-restarting');
+    setTimeout(() => {
+      track.scrollTo({ left: 0, behavior: 'instant' });
+      read(); current = target; kick();
+      stage.classList.remove('is-restarting');
+    }, 450);
+  }
+  setInterval(() => {
+    if (!onScreen || focused || drag || document.hidden || performance.now() < heldUntil) return;
+    const i = Math.round(target);
+    if (i >= LAST) restart(); else go(i + 1);
+  }, AUTO_MS);
   window.addEventListener('resize', () => { resize(); track.scrollLeft = Math.round(target) * width(); read(); });
   resize(); read(); current = target; kick();
 })();
