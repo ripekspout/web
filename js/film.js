@@ -1,6 +1,6 @@
 /* Scroll film (the hero), as a sideways strip. The stage is one screen tall and stays in the page's flow, so the page
-   scrolls past it as normal. Swiping, a trackpad's sideways scroll, the arrow keys, the arrow buttons or the
-   progress bars move between its chapters, and as the strip moves, the bag plays the frames that lead to the next
+   scrolls past it as normal. Dragging with the mouse, swiping, a trackpad's sideways scroll or the progress bars
+   move between its chapters (arrow buttons appear for keyboard users), and as the strip moves, the bag plays the frames that lead to the next
    chapter: a pre-rendered image sequence (assets/film/, made by design/scroll-film/render.mjs). Each chapter of copy
    in the HTML says which frames it covers (data-frames), the stage colour (data-bg), where the bag sits across the
    screen (data-side, a share of the width) and which side its copy is on (data-copy). Resting on a chapter shows the
@@ -106,7 +106,7 @@
   let target = 0, current = 0, raf = 0, lastChapter = -1, lastKey = '';
   const width = () => Math.max(1, track.clientWidth);
   function read() { target = clamp(track.scrollLeft / width(), 0, LAST); }
-  function go(i) { track.scrollTo({ left: clamp(i, 0, LAST) * width(), behavior: 'smooth' }); }
+  function go(i) { track.classList.remove('is-dragging'); track.scrollTo({ left: clamp(i, 0, LAST) * width(), behavior: 'smooth' }); }
   function kick() { if (!raf) raf = requestAnimationFrame(tick); }
   function tick() {
     raf = 0;
@@ -143,7 +143,33 @@
     if (current !== target) kick();
   }
 
-  /* Controls: the arrow buttons, and the progress bars, each of which jumps to its chapter */
+  // Dragging with the mouse: the strip follows the pointer, then settles on the next chapter if dragged more than
+  // an eighth of the way, or back on the one it started from. Touch screens swipe natively.
+  let drag = null;
+  track.addEventListener('pointerdown', e => {
+    if (e.pointerType !== 'mouse' || e.button !== 0) return;
+    drag = { x: e.clientX, left: track.scrollLeft, moved: false };
+  });
+  window.addEventListener('pointermove', e => {
+    if (!drag) return;
+    const dx = e.clientX - drag.x;
+    if (!drag.moved && Math.abs(dx) < 5) return;
+    if (!drag.moved) { drag.moved = true; track.classList.add('is-dragging'); }
+    track.scrollLeft = drag.left - dx;
+  });
+  const endDrag = e => {
+    if (!drag) return;
+    const { x, left, moved } = drag, dx = e.clientX - x, from = Math.round(left / width());
+    drag = null;
+    track.classList.remove('is-dragging');
+    if (!moved) return;
+    go(Math.abs(dx) > width() / 8 ? from - Math.sign(dx) : from);
+  };
+  window.addEventListener('pointerup', endDrag);
+  window.addEventListener('pointercancel', endDrag);
+
+  /* Controls: the progress bars, each of which jumps to its chapter, and arrow buttons for the keyboard, which only show
+     while one of them has focus */
   const prevBtn = root.querySelector('[data-sf-step="-1"]'), nextBtn = root.querySelector('[data-sf-step="1"]');
   prevBtn.addEventListener('click', () => go(Math.round(target) - 1));
   nextBtn.addEventListener('click', () => go(Math.round(target) + 1));

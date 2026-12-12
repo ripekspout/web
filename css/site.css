@@ -459,7 +459,11 @@ html:not(.js) .size-panel-head,html:not(.js) .size-done{display:none}
 .sf-track > div{flex:0 0 100%;scroll-snap-align:start;scroll-snap-stop:always}
 .sf.is-live .sf-copy{z-index:2;pointer-events:none}
 .sf.is-live .sf-copy a,.sf.is-live .sf-copy button{pointer-events:auto}
-.sf.is-live .sf-arrows{display:flex;gap:10px;position:absolute;z-index:3;top:112px;right:var(--pad)}
+/* Drag to move (js/film.js, js/lf.js): no snapping while the mouse drags, so the strip follows the pointer */
+.sf-track,.lf-track{cursor:grab;user-select:none}
+.sf-track.is-dragging,.lf-track.is-dragging{scroll-snap-type:none;cursor:grabbing}
+.sf.is-live .sf-arrows{display:flex;gap:10px;position:absolute;z-index:3;top:112px;right:var(--pad);opacity:0;pointer-events:none}
+.sf.is-live .sf-arrows:focus-within{opacity:1;pointer-events:auto}
 @media (max-width:820px),(orientation:portrait){.sf.is-live .sf-arrows{display:none}} /* phones swipe */
 .sf-arrows button{width:48px;height:48px;border-radius:50%;border:1px solid var(--base-15);background:transparent;cursor:pointer;font-size:18px;transition:background .2s,opacity .2s}
 .sf-arrows button:hover{background:var(--base-15)}

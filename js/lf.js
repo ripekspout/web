@@ -1,7 +1,7 @@
 /* Liquid Form carousel ("Made for what's inside", the section before the photo cards). One liquid shape, ray-marched
    in a WebGL shader, takes on a different look for each slide: quick silver for liquids, slow and soft for gels and
-   creams, fine-grained and still for powders. The slides sit in a horizontal scroll strip, so swiping, a trackpad's
-   sideways scroll, the arrow keys or the dots move between them, and the shape morphs with the strip as it moves.
+   creams, fine-grained and still for powders. The slides sit in a horizontal scroll strip, so dragging with the
+   mouse, swiping, a trackpad's sideways scroll, the arrow keys or the dots move between them, and the shape morphs with the strip as it moves.
    Every 6 seconds it moves on by itself, unless someone is pointing at it, has focus in it, or has just moved it.
 
    Kept light: the shape is drawn at about half a million pixels at most and scaled up, at 30 frames a second, and
@@ -72,6 +72,30 @@
     }
   };
   track.addEventListener('scroll', () => { read(); wake(); }, { passive: true });
+  // Dragging with the mouse: the strip follows the pointer, then settles on the next chapter if dragged more than
+  // an eighth of the way, or back on the one it started from. Touch screens swipe natively.
+  let drag = null;
+  track.addEventListener('pointerdown', e => {
+    if (e.pointerType !== 'mouse' || e.button !== 0) return;
+    drag = { x: e.clientX, left: track.scrollLeft, moved: false };
+  });
+  window.addEventListener('pointermove', e => {
+    if (!drag) return;
+    const dx = e.clientX - drag.x;
+    if (!drag.moved && Math.abs(dx) < 5) return;
+    if (!drag.moved) { drag.moved = true; track.classList.add('is-dragging'); }
+    track.scrollLeft = drag.left - dx;
+  });
+  const endDrag = e => {
+    if (!drag) return;
+    const { x, left, moved } = drag, dx = e.clientX - x, from = Math.round(left / width());
+    drag = null;
+    track.classList.remove('is-dragging');
+    if (!moved) return;
+    go(Math.abs(dx) > width() / 8 ? from - Math.sign(dx) : from); hold();
+  };
+  window.addEventListener('pointerup', endDrag);
+  window.addEventListener('pointercancel', endDrag);
   read();
 
   // Moving on by itself.
