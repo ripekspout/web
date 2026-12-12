@@ -15,7 +15,7 @@ a{color:inherit}
 img{display:block;max-width:100%;height:auto}
 button{font:inherit;color:inherit}
 :focus-visible{outline:3px solid var(--lime);outline-offset:3px}
-.light :focus-visible,.bags :focus-visible,.faq :focus-visible{outline-color:var(--forest)}
+.light :focus-visible,.bags :focus-visible,.faq :focus-visible,.uses :focus-visible{outline-color:var(--forest)}
 .wrap{max-width:var(--max);margin:0 auto;padding:0 var(--pad)}
 section{position:relative;padding:var(--sec) 0}
 .dark{background:var(--forest);color:var(--base)}
@@ -352,12 +352,6 @@ html:not(.js) .size-panel-head,html:not(.js) .size-done{display:none}
 .films-cta p{max-width:60ch;opacity:.8}
 
 /* uses */
-/* Liquid Form (js/liquid.js): a canvas pinned to the screen behind the section's content. Without it the section is plain ink. */
-.liquid-stage{position:sticky;top:0;height:100vh;height:100svh;margin-bottom:-100vh;margin-bottom:-100svh;pointer-events:none;opacity:0;transition:opacity .8s var(--ease)}
-.liquid-stage canvas{display:block;width:100%;height:100%}
-.liquid-on .liquid-stage{opacity:1}
-.liquid .wrap{position:relative}
-.liquid .head h2,.liquid .head p{text-shadow:0 1px 12px rgba(15,31,24,.85)}
 .uses-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:20px;list-style:none}
 .use{position:relative;border-radius:32px;overflow:hidden;aspect-ratio:4/5;background:var(--forest);color:var(--base)}
 .use img{width:100%;height:100%;object-fit:cover}
