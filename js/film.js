@@ -139,7 +139,7 @@
       // side by side the copy is centred in the stage's height; stacked it sits at the bottom
       c.el.style.transform = stacked.matches ? `translateY(${y.toFixed(1)}px)` : `translateY(calc(-50% + ${y.toFixed(1)}px))`;
     });
-    bars.forEach((bar, n) => { bar.style.transform = `scaleX(${clamp(current - n + 1, 0, 1)})`; });
+    paintBars();
     if (current !== target) kick();
   }
 
@@ -177,29 +177,49 @@
 
   track.addEventListener('scroll', () => { read(); kick(); }, { passive: true });
 
-  /* Moving on by itself: every 6 seconds to the next chapter, and after the last one back to the first, with a quick
-     fade instead of rewinding the film. It waits while the hero is off screen or the tab is hidden, while focus is
-     inside it, and for 9 seconds after someone drags, swipes, scrolls it or clicks a bar. */
-  const AUTO_MS = 6000, HOLD_MS = 9000;
-  let onScreen = true, focused = false, heldUntil = 0;
-  const hold = () => { heldUntil = performance.now() + HOLD_MS; };
-  ['pointerdown', 'wheel', 'touchstart', 'keydown'].forEach(type => stage.addEventListener(type, hold, { passive: true }));
+  /* Moving on by itself: after 6 seconds on a chapter, to the next one, and after the last one back to the first, with
+     a quick fade instead of rewinding the film. The chapter's progress bar fills over those 6 seconds; the bars before
+     it are full and the ones after it empty. The timer starts again whenever someone drags, swipes, scrolls it, clicks
+     a bar or presses a key in it, and it pauses while the hero is off screen, the tab is hidden, or focus is inside it. */
+  const AUTO_MS = 6000;
+  let onScreen = true, focused = false, restarting = false, elapsed = 0, settledOn = -1, last = 0;
+  const resetTimer = () => { elapsed = 0; paintBars(); };
+  ['pointerdown', 'wheel', 'touchstart', 'keydown'].forEach(type => stage.addEventListener(type, resetTimer, { passive: true }));
   root.addEventListener('focusin', () => { focused = true; });
   root.addEventListener('focusout', () => { focused = false; });
-  new IntersectionObserver(([entry]) => { onScreen = entry.isIntersecting; }).observe(root);
+  function paintBars() {
+    const i = Math.round(current), fill = clamp(elapsed / AUTO_MS, 0, 1);
+    bars.forEach((bar, n) => { bar.style.transform = `scaleX(${n < i ? 1 : n === i ? fill.toFixed(4) : 0})`; });
+  }
   function restart() {
+    restarting = true;
     stage.classList.add('is-restarting');
     setTimeout(() => {
       track.scrollTo({ left: 0, behavior: 'instant' });
       read(); current = target; kick();
       stage.classList.remove('is-restarting');
+      restarting = false;
     }, 450);
   }
-  setInterval(() => {
-    if (!onScreen || focused || drag || document.hidden || performance.now() < heldUntil) return;
-    const i = Math.round(target);
-    if (i >= LAST) restart(); else go(i + 1);
-  }, AUTO_MS);
+  function timer(now) {
+    const dt = last ? Math.min(100, now - last) : 0;
+    last = now;
+    const i = Math.round(current), still = Math.abs(current - i) < .01 && Math.abs(target - i) < .01;
+    if (i !== settledOn) { settledOn = i; elapsed = 0; } // arrived on a new chapter, however it got there
+    if (still && !focused && !drag && !restarting) {
+      elapsed += dt;
+      if (elapsed >= AUTO_MS) {
+        elapsed = 0;
+        if (i >= LAST) restart(); else go(i + 1);
+      }
+    }
+    paintBars();
+    if (onScreen && !document.hidden) requestAnimationFrame(timer); else { last = 0; timerOn = false; }
+  }
+  let timerOn = false;
+  const startTimer = () => { if (!timerOn && onScreen && !document.hidden) { timerOn = true; last = 0; requestAnimationFrame(timer); } };
+  new IntersectionObserver(([entry]) => { onScreen = entry.isIntersecting; startTimer(); }).observe(root);
+  document.addEventListener('visibilitychange', startTimer);
   window.addEventListener('resize', () => { resize(); track.scrollLeft = Math.round(target) * width(); read(); });
   resize(); read(); current = target; kick();
 })();
