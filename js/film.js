@@ -4,7 +4,7 @@
    chapter: a pre-rendered image sequence (assets/film/, made by design/scroll-film/render.mjs). Each chapter of copy
    in the HTML says which frames it covers (data-frames), the stage colour (data-bg), where the bag sits across the
    screen (data-side, a share of the width) and which side its copy is on (data-copy). Resting on a chapter shows the
-   last frame of its range (the first chapter shows frame 1), and between two chapters the bag slides to its new
+   last frame of its range (the first chapter shows frame 1; the films chapters, below, are the exception), and between two chapters the bag slides to its new
    place while one chapter's copy fades out and the next fades in. It also moves on by itself, and loops.
 
    Frames load in a sensible order (the first one, then every fourth, then the rest), and until a frame has loaded
@@ -23,25 +23,24 @@
     const [from, to] = el.dataset.frames.split('-').map(Number);
     const hex = parseInt(el.dataset.bg.slice(1), 16);
     const light = (.299 * (hex >> 16) + .587 * (hex >> 8 & 255) + .114 * (hex & 255)) / 255 > .6;
-    return { el, from, to, bg: el.dataset.bg, light, side: Number(el.dataset.side) };
+    const films = el.dataset.films ? el.dataset.films.split(',') : null;
+    const names = [...el.querySelectorAll('[data-sf-film]')];
+    return { el, from, to, bg: el.dataset.bg, light, side: Number(el.dataset.side), films, names };
   });
   const LAST = chapters.length - 1;
   const rest = chapters.map((c, i) => i === 0 ? 1 : c.to); // the frame shown while resting on each chapter
   const bars = [...root.querySelectorAll('.sf-progress b')];
-  const filmNames = [...root.querySelectorAll('[data-sf-film]')];
-  const FILM_ORDER = ['white', 'clear', 'kraft', 'alufoil']; // as in design/scroll-film/path.js: one per quarter turn
-  const FILMS_CHAPTER = chapters.findIndex(c => c.el.contains(filmNames[0]));
+  // The films chapters (data-films: the films they show, in order). They share one frame range, a full turn of the bag
+  // in which each film has a quarter (as in design/scroll-film/path.js). A film is shown at the middle of its quarter,
+  // so a chapter never flicks through the turn: it rests on its film, a chapter with more than one film shows each
+  // for an equal share of its 6 seconds, and moving from one film to the next wipes across instead of turning the bag.
+  const FILM_ORDER = ['white', 'clear', 'kraft', 'alufoil'];
+  const filmKey = (c, name) => Math.round(c.from + (c.to - c.from + 1) * (FILM_ORDER.indexOf(name) + .5) / 4);
+  chapters.forEach(c => { if (c.films) c.keys = c.films.map(name => filmKey(c, name)); });
   const FRAMES = chapters[LAST].to;
-  // The films chapter doesn't rest on one frame: over its 6 seconds it shows each film for a quarter of the time, at
-  // the middle of that film's quarter turn, cross-fading from one to the next. The strip arrives on the first of these
-  // frames and leaves from the last, so the films are never flicked through during a slide.
-  const FILM_KEYS = FILMS_CHAPTER < 0 ? [] : [0, 1, 2, 3].map(q => {
-    const c = chapters[FILMS_CHAPTER];
-    return Math.round(c.from + (c.to - c.from + 1) * (q + .5) / 4);
-  });
   const restIn = rest.slice(), restOut = rest.slice();
-  if (FILMS_CHAPTER >= 0) { restIn[FILMS_CHAPTER] = FILM_KEYS[0]; restOut[FILMS_CHAPTER] = FILM_KEYS[3]; }
-  const XFADE = .3; // share of each film's time spent cross-fading into the next
+  chapters.forEach((c, n) => { if (c.films) { restIn[n] = c.keys[0]; restOut[n] = c.keys[c.keys.length - 1]; } });
+  const XFADE = .3; // inside a chapter with more than one film: share of each film's time spent wiping into the next
 
   const portrait = window.matchMedia('(orientation: portrait)').matches;
   const SET = portrait ? { dir: 'mobile', w: 900, h: 1200 } : { dir: 'desktop', w: 1280, h: 800 };
@@ -102,8 +101,15 @@
     ctx.clearRect(0, 0, W, H);
     if (!bitmap) return;
     ctx.drawImage(bitmap, rect.x, rect.y, rect.w, rect.h);
-    const over = frame2 && mix > 0 ? nearest(frame2) : null; // cross-fading into another frame
-    if (over) { ctx.globalAlpha = mix; ctx.drawImage(over, rect.x, rect.y, rect.w, rect.h); ctx.globalAlpha = 1; }
+    const over = frame2 && mix > 0 ? nearest(frame2) : null; // changing into another frame
+    if (over) { // the next film is uncovered from the left, behind a soft light edge
+      const edge = rect.x + rect.w * mix;
+      ctx.save(); ctx.beginPath(); ctx.rect(rect.x, rect.y, edge - rect.x, rect.h); ctx.clip();
+      ctx.drawImage(over, rect.x, rect.y, rect.w, rect.h); ctx.restore();
+      const glow = ctx.createLinearGradient(edge - 40, 0, edge + 2, 0);
+      glow.addColorStop(0, 'rgba(255,255,255,0)'); glow.addColorStop(1, 'rgba(255,255,255,.55)');
+      ctx.fillStyle = glow; ctx.fillRect(edge - 40, rect.y, 42, rect.h);
+    }
     if (rect.fade) { // the frame ends above the copy: fade its lower edge so a close-up isn't cut by a hard line
       const top = rect.y + rect.h * .8, fade = ctx.createLinearGradient(0, top, 0, rect.y + rect.h);
       fade.addColorStop(0, 'rgba(0,0,0,0)'); fade.addColorStop(1, 'rgba(0,0,0,1)');
@@ -128,10 +134,15 @@
     let frame = Math.round(lerp(restOut[k], restIn[k + 1], t)), frame2 = 0, mix = 0, filmAt = -1;
     const side = lerp(chapters[k].side, chapters[k + 1].side, smooth(t));
     const i = Math.round(current);
-    if (i === FILMS_CHAPTER && Math.abs(current - i) < .01) { // resting on the films: one film per quarter of the timer
-      const f = clamp(elapsed / AUTO_MS, 0, .9999) * 4, q = Math.floor(f), r = f - q;
-      frame = FILM_KEYS[q]; filmAt = q;
-      if (q < 3 && r > 1 - XFADE) { frame2 = FILM_KEYS[q + 1]; mix = smooth((r - (1 - XFADE)) / XFADE); if (mix > .5) filmAt = q + 1; }
+    if (chapters[k].films && chapters[k + 1].films) { // between two films chapters: a wipe, not a turn of the bag
+      frame = restOut[k]; frame2 = restIn[k + 1]; mix = smooth(t);
+    }
+    const here = chapters[i].films;
+    if (here && here.length > 1 && Math.abs(current - i) < .01) { // resting on several films: an equal share each
+      const n = here.length, keys = chapters[i].keys;
+      const f = clamp(elapsed / AUTO_MS, 0, .9999) * n, q = Math.floor(f), r = f - q;
+      frame = keys[q]; filmAt = q; frame2 = 0; mix = 0;
+      if (q < n - 1 && r > 1 - XFADE) { frame2 = keys[q + 1]; mix = smooth((r - (1 - XFADE)) / XFADE); if (mix > .5) filmAt = q + 1; }
     }
     const key = `${frame}|${frame2}|${mix.toFixed(3)}|${side.toFixed(4)}|${W}x${H}`;
     if (key !== lastKey || shown !== frame) { draw(frame, side, frame2, mix); lastKey = key; shown = frame; }
@@ -143,12 +154,11 @@
       prevBtn.disabled = i === 0;
       nextBtn.disabled = i === LAST;
     }
-    if (FILMS_CHAPTER >= 0) {
-      const c = chapters[FILMS_CHAPTER];
-      const f = clamp(frame, c.from, c.to);
-      const film = FILM_ORDER[filmAt >= 0 ? filmAt : Math.min(3, Math.floor((f - c.from) / (c.to - c.from + 1) * 4))];
-      filmNames.forEach(span => { span.hidden = span.dataset.sfFilm !== film; });
-    }
+    chapters.forEach((c, n) => { // a chapter with several films names the one on screen
+      if (!c.names.length) return;
+      const at = n === i && filmAt >= 0 ? filmAt : current < n ? 0 : c.films.length - 1;
+      c.names.forEach(span => { span.hidden = span.dataset.sfFilm !== c.films[at]; });
+    });
     chapters.forEach((c, n) => {
       const d = current - n, opacity = clamp(1 - Math.abs(d) * 2.2, 0, 1), y = clamp(d, -1, 1) * -30;
       c.el.style.opacity = opacity.toFixed(3);
@@ -231,7 +241,7 @@
       }
     }
     paintBars();
-    if (i === FILMS_CHAPTER) kick(); // the films chapter changes picture with the timer
+    if (chapters[i].films?.length > 1) kick(); // a chapter with several films changes picture with the timer
     if (onScreen && !document.hidden) requestAnimationFrame(timer); else { last = 0; timerOn = false; }
   }
   let timerOn = false;
