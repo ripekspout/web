@@ -32,6 +32,16 @@
   const FILM_ORDER = ['white', 'clear', 'kraft', 'alufoil']; // as in design/scroll-film/path.js: one per quarter turn
   const FILMS_CHAPTER = chapters.findIndex(c => c.el.contains(filmNames[0]));
   const FRAMES = chapters[LAST].to;
+  // The films chapter doesn't rest on one frame: over its 6 seconds it shows each film for a quarter of the time, at
+  // the middle of that film's quarter turn, cross-fading from one to the next. The strip arrives on the first of these
+  // frames and leaves from the last, so the films are never flicked through during a slide.
+  const FILM_KEYS = FILMS_CHAPTER < 0 ? [] : [0, 1, 2, 3].map(q => {
+    const c = chapters[FILMS_CHAPTER];
+    return Math.round(c.from + (c.to - c.from + 1) * (q + .5) / 4);
+  });
+  const restIn = rest.slice(), restOut = rest.slice();
+  if (FILMS_CHAPTER >= 0) { restIn[FILMS_CHAPTER] = FILM_KEYS[0]; restOut[FILMS_CHAPTER] = FILM_KEYS[3]; }
+  const XFADE = .3; // share of each film's time spent cross-fading into the next
 
   const portrait = window.matchMedia('(orientation: portrait)').matches;
   const SET = portrait ? { dir: 'mobile', w: 900, h: 1200 } : { dir: 'desktop', w: 1280, h: 800 };
@@ -86,12 +96,14 @@
     if (stacked.matches) return { x: (W - w) / 2, y: Math.min(H * .05, 40), w, h, fade: true };
     return { x: (W - w) / 2 + W * side, y: (H - h) / 2, w, h };
   }
-  function draw(frame, side) {
+  function draw(frame, side, frame2 = 0, mix = 0) {
     const bitmap = nearest(frame), rect = filmRect(side);
     ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
     ctx.clearRect(0, 0, W, H);
     if (!bitmap) return;
     ctx.drawImage(bitmap, rect.x, rect.y, rect.w, rect.h);
+    const over = frame2 && mix > 0 ? nearest(frame2) : null; // cross-fading into another frame
+    if (over) { ctx.globalAlpha = mix; ctx.drawImage(over, rect.x, rect.y, rect.w, rect.h); ctx.globalAlpha = 1; }
     if (rect.fade) { // the frame ends above the copy: fade its lower edge so a close-up isn't cut by a hard line
       const top = rect.y + rect.h * .8, fade = ctx.createLinearGradient(0, top, 0, rect.y + rect.h);
       fade.addColorStop(0, 'rgba(0,0,0,0)'); fade.addColorStop(1, 'rgba(0,0,0,1)');
@@ -113,11 +125,16 @@
     current += (target - current) * .18;
     if (Math.abs(target - current) < .0005) current = target;
     const k = Math.min(LAST - 1, Math.floor(current)), t = current - k;
-    const frame = Math.round(lerp(rest[k], rest[k + 1], t));
+    let frame = Math.round(lerp(restOut[k], restIn[k + 1], t)), frame2 = 0, mix = 0, filmAt = -1;
     const side = lerp(chapters[k].side, chapters[k + 1].side, smooth(t));
     const i = Math.round(current);
-    const key = `${frame}|${side.toFixed(4)}|${W}x${H}`;
-    if (key !== lastKey || shown !== frame) { draw(frame, side); lastKey = key; shown = frame; }
+    if (i === FILMS_CHAPTER && Math.abs(current - i) < .01) { // resting on the films: one film per quarter of the timer
+      const f = clamp(elapsed / AUTO_MS, 0, .9999) * 4, q = Math.floor(f), r = f - q;
+      frame = FILM_KEYS[q]; filmAt = q;
+      if (q < 3 && r > 1 - XFADE) { frame2 = FILM_KEYS[q + 1]; mix = smooth((r - (1 - XFADE)) / XFADE); if (mix > .5) filmAt = q + 1; }
+    }
+    const key = `${frame}|${frame2}|${mix.toFixed(3)}|${side.toFixed(4)}|${W}x${H}`;
+    if (key !== lastKey || shown !== frame) { draw(frame, side, frame2, mix); lastKey = key; shown = frame; }
     if (i !== lastChapter) {
       lastChapter = i;
       stage.style.backgroundColor = chapters[i].bg;
@@ -128,7 +145,8 @@
     }
     if (FILMS_CHAPTER >= 0) {
       const c = chapters[FILMS_CHAPTER];
-      const f = clamp(frame, c.from, c.to), film = FILM_ORDER[Math.min(3, Math.floor((f - c.from) / (c.to - c.from + 1) * 4))];
+      const f = clamp(frame, c.from, c.to);
+      const film = FILM_ORDER[filmAt >= 0 ? filmAt : Math.min(3, Math.floor((f - c.from) / (c.to - c.from + 1) * 4))];
       filmNames.forEach(span => { span.hidden = span.dataset.sfFilm !== film; });
     }
     chapters.forEach((c, n) => {
@@ -213,6 +231,7 @@
       }
     }
     paintBars();
+    if (i === FILMS_CHAPTER) kick(); // the films chapter changes picture with the timer
     if (onScreen && !document.hidden) requestAnimationFrame(timer); else { last = 0; timerOn = false; }
   }
   let timerOn = false;
