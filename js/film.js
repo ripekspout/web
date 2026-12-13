@@ -208,8 +208,7 @@
     if (i !== settledOn) { settledOn = i; elapsed = 0; } // arrived on a new chapter, however it got there
     if (still && !focused && !drag && !restarting) {
       elapsed += dt;
-      if (elapsed >= AUTO_MS) {
-        elapsed = 0;
+      if (elapsed >= AUTO_MS) { // the bar stays full until the next chapter arrives and resets it
         if (i >= LAST) restart(); else go(i + 1);
       }
     }
