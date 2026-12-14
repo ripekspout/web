@@ -55,6 +55,9 @@ const edits = [
   ["createView(mount).catch(() => mount.classList.remove('is-ready'));", "createView(mount).catch(error => { window.__RIG.error = String(error?.stack || error); });"],
   // the start-up call (line ~490), not the one inside the pouch:spec handler
   ['if (!assemble(wantedVariant)) return;\n  new ResizeObserver(requestDraw).observe(mount);', HOOK],
+  // The film shows clear film on a pale stage, where the viewer's own near-white vanishes: a cooler, deeper tint here
+  // (the live 3D viewer keeps its own colours).
+  ["clear: { colour: 0xeef2f1, seal: 0xe2e8e6, opacity: .34", "clear: { colour: 0x9fb5b8, seal: 0x6f8a90, opacity: .34"],
   // keep the drawn frame readable until the page has copied it out
   ['renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true });', 'renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true, preserveDrawingBuffer: true });'],
 ];

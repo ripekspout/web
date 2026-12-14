@@ -10,7 +10,7 @@ and `js/film.js` plays them. Nothing in this folder is deployed: `design/` is in
 
 | # | Section | Notes |
 |---|---|---|
-| 1 | **Scroll film**, 6 chapters | Hero → Less plastic → Corner or center → Long lasting → More brand (four films) → Set up your bag |
+| 1 | **Scroll film**, 9 chapters | Hero → Less plastic → Corner or center → Long lasting → More brand (white, clear, kraft, aluminium foil: a full turn each) → Set up your bag |
 | 2 | **Our spout bags**, the 3D configurator | The last frame is the viewer's opening pose (angle 32°, tilt −9°, white film, cap on). The stage then shrinks into the configurator's green box, and the live viewer takes over |
 | 3 | Counters | 10,000 pcs · 155 mic · 2 spout positions · 4 films |
 | 4 | Why spout bags | Unchanged, moved below the configurator |
@@ -47,7 +47,8 @@ To see the site, serve the repo with `node design/scroll-film/render.mjs --serve
   Render both sets again after a change.
 - **Chapter timing, colours and copy:** in `index.html` and `id/index.html`, on each `.sf-chapter`:
   `data-frames` (must match `path.js`), `data-vh` (scroll length), `data-bg` (stage colour),
-  `data-side` (where the bag sits across the screen) and `data-copy` (left or right).
+  `data-side` (where the bag sits across the screen) and `data-copy` (left or right). The films chapters also have
+  `data-film`, and white has `data-lead`: the extra frames (308-319) for leaving white.
 
 ## Files
 
@@ -70,7 +71,6 @@ the lines the hook needs is gone, the script stops and names the line instead of
 - The live 3D viewer still loads at page start, alongside the frames. Loading it only when the configurator
   comes near would speed up the first screen.
 - The spout close-up's pan (`path.js`, Spout and Base chapters) is calibrated for the default 140 × 230 mm bag.
-- The film changes from matte foil back to white where chapter 6 starts, as a cut, and at each quarter turn
-  of chapter 5; the plan is cross-faded film passes.
+- The film changes from matte foil back to white where the last chapter starts, as a cut.
 - The phone set uses the desktop camera path; a phone path would keep the zoomed bag fully in frame.
 - No floor shadow (the live viewer has none either).
