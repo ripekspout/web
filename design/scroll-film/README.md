@@ -44,7 +44,8 @@ To see the site, serve the repo with `node design/scroll-film/render.mjs --serve
 ## Changing the film
 
 - **Camera:** `path.js` holds each chapter's frame range, angle, tilt, zoom, pan, cap opening and film.
-  Render both sets again after a change.
+  Render both sets again after a change. Then raise `VERSION` in `js/film.js`: browsers keep
+  the old frames for 30 days. If the bag moves or grows in the films chapters, check `SET.bag` there too.
 - **Chapter timing, colours and copy:** in `index.html` and `id/index.html`, on each `.sf-chapter`:
   `data-frames` (must match `path.js`), `data-vh` (scroll length), `data-bg` (stage colour),
   `data-side` (where the bag sits across the screen) and `data-copy` (left or right). The films chapters also have
