@@ -84,6 +84,13 @@ async function createView(mount) {
   let filmName = 'white', art = null, faces = [], sealMaterial = null, sheetAspect = 1.6;
   const currentColour = FILMS.white.colour;
   const bodyMaterials = [];
+  // The unique shape example (the apple pouch) has its own model, loaded the first time it is chosen, and takes the
+  // standard bag's place in the same view. uniqueFit is its spout, the same kind of object as fitment.
+  const UNIQUE_BORE = 18; // mm; the nozzle the model was made with
+  const unique = new THREE.Group(), uniqueBox = new THREE.Box3();
+  unique.visible = false; scene.add(unique);
+  let uniqueFit = null, uniqueMaterials = null, uniqueLoad = null;
+  const shownFit = () => unique.visible ? uniqueFit : fitment; // the spout of the bag on screen
   const controls = interactive ? mount.parentElement.querySelector('.rotation-controls') : null;
   function fail() {
     failed = true; ready = false; mount.classList.remove('is-ready');
@@ -156,9 +163,10 @@ async function createView(mount) {
     });
     document.addEventListener('pouch:cap', event => {
       nozzleColour = event.detail.colour;
-      if (!spoutMaterials) return;
-      spoutMaterials.body.color.set(nozzleColour);
-      spoutMaterials.cap.color.set(nozzleColour);
+      for (const materials of [spoutMaterials, uniqueMaterials]) {
+        materials?.body.color.set(nozzleColour);
+        materials?.cap.color.set(nozzleColour);
+      }
       requestDraw();
     });
     /* Hands back a picture, drawn larger than the screen so it is worth sending. With `sides` (['front', 'back']) each
@@ -276,6 +284,14 @@ async function createView(mount) {
   /* Frames the bag. A small bag is drawn smaller than a large one, but by much less than its true share, so the
      difference in size shows without the smallest bag (80 × 100 mm, where the spout is a large part) getting lost. */
   function frameView() {
+    if (unique.visible) {
+      frameTall = baseHeight = uniqueBox.max.y - uniqueBox.min.y;
+      frameWide = uniqueBox.max.x - uniqueBox.min.x;
+      widthFit = 1;
+      viewCentre = (uniqueBox.max.y + uniqueBox.min.y) / 2;
+      requestDraw();
+      return;
+    }
     const naturalHeight = bodyBox.max.y - bodyBox.min.y;
     const bottom = bodyBox.min.y * shape.bodyH;
     const top = Math.max(bodyBox.max.y * shape.bodyH, spout.position.y + seatOut.y * fitment.height);
@@ -570,8 +586,11 @@ async function createView(mount) {
   const gesture = { x: 0, y: 0, moved: false, multi: false, time: 0 };
 
   /* Turns the bag to show one face straight on, the shorter way round, and resets zoom and pan. */
-  let turnFrame = 0;
-  function stopTurn() { cancelAnimationFrame(turnFrame); turnFrame = 0; }
+  let turnFrame = 0, swapTo = null; // swapTo: the bag the turn under way has yet to change to
+  function stopTurn() {
+    cancelAnimationFrame(turnFrame); turnFrame = 0;
+    if (swapTo !== null) { showUnique(swapTo); swapTo = null; }
+  }
   document.addEventListener('pouch:face', event => {
     stopTurn();
     const target = event.detail.face === 'back' ? FACE_ANGLE + 180 : FACE_ANGLE;
@@ -589,6 +608,41 @@ async function createView(mount) {
     };
     turnFrame = requestAnimationFrame(step);
   });
+
+  /* Changes between the standard bag and the unique shape with one full turn, like the hero's films: the bag changes
+     as it passes side-on, where both are thin, and the turn ends on the opening view. */
+  let wantedUnique = false;
+  document.addEventListener('pouch:shape', async event => {
+    wantedUnique = event.detail.shape === 'apple';
+    const tell = state => document.dispatchEvent(new CustomEvent('pouch:shape-state', { detail: { state } }));
+    if (wantedUnique) {
+      tell('loading');
+      try { await loadUnique(); } catch { if (wantedUnique) tell('failed'); return; }
+      if (!wantedUnique) return; // changed back while it loaded
+    }
+    tell('ready');
+    const on = wantedUnique;
+    if (failed || on === (swapTo ?? unique.visible)) return;
+    stopTurn();
+    panX = panY = 0;
+    setZoomGoal(1);
+    if (reduceMotion.matches) { angle = baseAngle; tilt = baseTilt; showUnique(on); return; }
+    const fromAngle = angle, fromTilt = tilt, started = performance.now(), SPIN_MS = 1600;
+    const goal = angle + 360 + ((((baseAngle - angle) % 360) + 540) % 360 - 180);
+    const sideOn = Math.ceil((angle - 90) / 180) * 180 + 90;
+    swapTo = on;
+    const step = now => {
+      const t = Math.min(1, Math.max(0, (now - started) / SPIN_MS)), eased = t < .5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2;
+      angle = fromAngle + (goal - fromAngle) * eased;
+      tilt = fromTilt + (baseTilt - fromTilt) * eased;
+      if (swapTo !== null && (angle >= sideOn || t === 1)) { swapTo = null; showUnique(on); }
+      requestDraw();
+      turnFrame = t < 1 ? requestAnimationFrame(step) : 0;
+    };
+    turnFrame = requestAnimationFrame(step);
+  });
+  const shapeChoice = document.getElementById('shape-options');
+  if (shapeChoice) shapeChoice.hidden = false; // only offered once the 3D view can show it
 
   mount.addEventListener('pointerdown', event => {
     if (event.button !== 0) return;
@@ -673,6 +727,39 @@ async function createView(mount) {
     }
     if (rotate || view || step) requestDraw();
   });
+
+  /* Loads the unique shape example and gives it a spout like any other bag's, where the model says it sits. */
+  function loadUnique() {
+    return uniqueLoad ??= loader.loadAsync(new URL('../assets/apple_pouch.glb', import.meta.url).href).then(async ({ scene: root }) => {
+      let seatPoints;
+      root.traverse(node => {
+        seatPoints ??= node.userData.spoutSeat;
+        if (node.isMesh) node.material.envMapIntensity = .6;
+      });
+      const [a, b] = seatPoints.map(point => new THREE.Vector3(...point));
+      const plastic = { roughness: .46, envMapIntensity: .5, vertexColors: true, side: THREE.DoubleSide };
+      uniqueMaterials = {
+        film: new THREE.MeshStandardMaterial({ color: new THREE.Color().setRGB(.54, .006, .018), roughness: .35, envMapIntensity: .6, side: THREE.DoubleSide }),
+        body: new THREE.MeshStandardMaterial({ color: nozzleColour, ...plastic }),
+        cap: new THREE.MeshStandardMaterial({ color: nozzleColour, ...plastic })
+      };
+      uniqueFit = createSpout({ bore: UNIQUE_BORE, unit: .001, room: Infinity, widest: Infinity, materials: uniqueMaterials });
+      uniqueFit.group.position.addVectors(a, b).multiplyScalar(.5);
+      uniqueFit.group.rotation.z = Math.atan2(b.y - a.y, b.x - a.x);
+      unique.add(root, uniqueFit.group);
+      uniqueBox.setFromObject(unique);
+      await renderer.compileAsync(unique, camera, scene); // ready before it is shown, so the turn doesn't stutter
+      root.traverse(node => { if (node.material?.map) renderer.initTexture(node.material.map); });
+    }).catch(error => { unique.clear(); uniqueLoad = null; throw error; }); // choosing it again tries again
+  }
+  function showUnique(on) {
+    cancelAnimationFrame(openFrame); openFrame = 0;
+    openMix = openGoal = 0;
+    [fitment, uniqueFit].forEach(fit => { if (fit) { fit.cap.rotation.y = 0; fit.cap.position.y = 0; } });
+    unique.visible = on; pivot.visible = !on;
+    syncSpoutButton();
+    frameView();
+  }
 
   /* Builds the "straight sides" shape as a morph target on every body part.
 
@@ -851,10 +938,11 @@ async function createView(mount) {
 
   // The cap unscrews: it turns about the spout's own axis while sliding out along it, like a thread.
   function applyOpen() {
+    const { cap, travel } = shownFit() ?? {};
     if (!cap) return;
     const lift = openMix * openMix * (3 - 2 * openMix); // slow while it is still on the thread, quick once clear
     cap.rotation.y = openMix * OPEN_TURNS * Math.PI * 2;
-    cap.position.y = fitment.travel * lift;
+    cap.position.y = travel * lift;
     requestDraw();
   }
   function syncSpoutButton() {
@@ -887,9 +975,10 @@ async function createView(mount) {
      to tap, so the target is its projected size with a fingertip-sized floor. It follows the cap as it lifts. */
   const hitBox = new THREE.Box3(), hitSize = new THREE.Vector3(), hitCentre = new THREE.Vector3(), hitEdge = new THREE.Vector3(), hitRight = new THREE.Vector3();
   function overSpout(clientX, clientY) {
-    if (!cap || !ready) return false;
+    const fit = shownFit();
+    if (!fit || !ready) return false;
     camera.updateMatrixWorld();
-    hitBox.setFromObject(fitment.plastic); // not the weld sheets, which run well down into the bag
+    hitBox.setFromObject(fit.plastic); // not the weld sheets, which run well down into the bag
     hitBox.getCenter(hitCentre); hitBox.getSize(hitSize);
     const rect = renderer.domElement.getBoundingClientRect();
     const toScreen = world => { const p = world.clone().project(camera); return [(p.x * .5 + .5) * rect.width, (-p.y * .5 + .5) * rect.height]; };

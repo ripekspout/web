@@ -202,7 +202,7 @@
         <div class="product-view" id="config-stage" role="group" aria-label="Interactive bag preview. Drag to rotate, use the zoom buttons or pinch to zoom, and hold Shift while dragging to move the view when zoomed in.">
           <img class="pouch-fallback" src="/assets/pouch-natural.svg" alt="Illustrative spout bag. Shape is representative, not to scale." width="360" height="460">
         </div>
-        <div class="design-sliders" id="art-sliders" hidden>
+        <div class="design-sliders standard-only" id="art-sliders" hidden>
           <p class="sliders-title" id="art-sliders-title">Front design</p>
           <label>Size<input type="range" id="art-size" min="10" max="160" value="60"></label>
           <label>Left to right<input type="range" id="art-x" min="0" max="100" value="50"></label>
@@ -218,14 +218,21 @@
           <button type="button" data-view="bottom">Bottom view</button>
           <button type="button" data-view="front">Reset</button>
         </div>
-        <div class="viewer-options" role="radiogroup" aria-labelledby="film-label">
+        <!-- orbit.js shows this row once the 3D view runs. Choosing the apple puts .is-unique on the form (configurator.js),
+             which hides everything marked standard-only. autocomplete=off: a reload starts from the standard bag. -->
+        <div class="viewer-options" id="shape-options" role="radiogroup" aria-labelledby="shape-label" hidden>
+          <span id="shape-label">Bag shape</span>
+          <label class="pill"><input type="radio" name="shape" value="standard" autocomplete="off" checked><span>Standard</span></label>
+          <label class="pill"><input type="radio" name="shape" value="apple" autocomplete="off"><span>Unique shape: apple</span></label>
+        </div>
+        <div class="viewer-options standard-only" role="radiogroup" aria-labelledby="film-label">
           <span id="film-label">Film</span>
           <label class="pill"><input type="radio" name="film" value="white" checked><span>White</span></label>
           <label class="pill"><input type="radio" name="film" value="clear"><span>Clear</span></label>
           <label class="pill"><input type="radio" name="film" value="kraft"><span>Kraft</span></label>
           <label class="pill"><input type="radio" name="film" value="alufoil"><span>Matte aluminium foil</span></label>
         </div>
-        <div class="viewer-options" role="radiogroup" aria-labelledby="sides-label">
+        <div class="viewer-options standard-only" role="radiogroup" aria-labelledby="sides-label">
           <span id="sides-label">Side shape</span>
           <label class="pill"><input type="radio" name="sides" value="curved"><span>Natural curve</span></label>
           <label class="pill"><input type="radio" name="sides" value="straight" checked><span>Straight sides</span></label>
@@ -237,15 +244,16 @@
         <!-- The bag the customer sets up. configurator.js reads these inputs and sends them to the 3D view. -->
         <div class="bag bag-builder" id="bag-builder">
           <h3>Your bag</h3>
-          <p>Set the spout, size and nozzle. The 3D view follows as you go.</p>
-          <div class="builder-row" role="radiogroup" aria-labelledby="position-label">
+          <p class="standard-only">Set the spout, size and nozzle. The 3D view follows as you go.</p>
+          <p class="unique-only">This apple is an example of a unique shaped pouch, die-cut to its own outline. Turn it around, open the spout and try a nozzle colour. Want a different shape? Ask our sales team.</p>
+          <div class="builder-row standard-only" role="radiogroup" aria-labelledby="position-label">
             <span class="builder-label" id="position-label">Spout position</span>
             <div class="choice-row">
               <label class="choice"><input type="radio" name="position" value="corner" checked><span>Corner</span></label>
               <label class="choice"><input type="radio" name="position" value="center"><span>Center</span></label>
             </div>
           </div>
-          <div class="builder-row size-pop" id="size-pop">
+          <div class="builder-row size-pop standard-only" id="size-pop">
             <span class="builder-label" id="size-label">Size</span>
             <div class="size-anchor">
               <button type="button" class="size-trigger" id="size-trigger" aria-expanded="false" aria-controls="size-panel" aria-labelledby="size-label size-summary" hidden>
@@ -290,7 +298,7 @@
               <label class="swatch swatch-any" title="Any colour"><input type="color" id="cap-any" value="#e46f2a"><span class="visually-hidden">Any colour</span></label>
             </div>
           </div>
-          <div class="builder-row" role="radiogroup" aria-labelledby="handle-label">
+          <div class="builder-row standard-only" role="radiogroup" aria-labelledby="handle-label">
             <span class="builder-label" id="handle-label">Carry handle</span>
             <div class="choice-row">
               <label class="choice"><input type="radio" name="handle" value="none" checked><span>Without</span></label>
@@ -301,7 +309,7 @@
           <div class="bag-actions"><a href="#quote" class="btn btn-ink btn-sm" id="bag-ask">Ask about this bag <span class="ic" aria-hidden="true">→</span></a></div>
         </div>
 
-        <div class="design-card" id="design-card" hidden>
+        <div class="design-card standard-only" id="design-card" hidden>
           <h3>Try your design on this bag</h3>
           <p>Each side of the bag can carry its own design, which can cover the whole face except the bottom. Choose a PNG or JPG to see it on the 3D view. The file stays on your device until you send it yourself.</p>
           <div class="face-switch" role="radiogroup" aria-label="Side to design">

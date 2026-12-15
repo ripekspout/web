@@ -202,7 +202,7 @@
         <div class="product-view" id="config-stage" role="group" aria-label="Pratinjau kemasan interaktif. Geser untuk memutar, gunakan tombol zoom atau cubit untuk zoom, dan tahan Shift sambil menggeser untuk memindahkan tampilan saat diperbesar.">
           <img class="pouch-fallback" src="/assets/pouch-natural.svg" alt="Ilustrasi spout pouch. Bentuk hanya gambaran, bukan skala sebenarnya." width="360" height="460">
         </div>
-        <div class="design-sliders" id="art-sliders" hidden>
+        <div class="design-sliders standard-only" id="art-sliders" hidden>
           <p class="sliders-title" id="art-sliders-title">Desain depan</p>
           <label>Ukuran<input type="range" id="art-size" min="10" max="160" value="60"></label>
           <label>Kiri ke kanan<input type="range" id="art-x" min="0" max="100" value="50"></label>
@@ -218,14 +218,21 @@
           <button type="button" data-view="bottom">Lihat bawah</button>
           <button type="button" data-view="front">Atur ulang</button>
         </div>
-        <div class="viewer-options" role="radiogroup" aria-labelledby="film-label">
+        <!-- orbit.js shows this row once the 3D view runs. Choosing the apple puts .is-unique on the form (configurator.js),
+             which hides everything marked standard-only. autocomplete=off: a reload starts from the standard bag. -->
+        <div class="viewer-options" id="shape-options" role="radiogroup" aria-labelledby="shape-label" hidden>
+          <span id="shape-label">Bentuk kemasan</span>
+          <label class="pill"><input type="radio" name="shape" value="standard" autocomplete="off" checked><span>Standar</span></label>
+          <label class="pill"><input type="radio" name="shape" value="apple" autocomplete="off"><span>Bentuk unik: apel</span></label>
+        </div>
+        <div class="viewer-options standard-only" role="radiogroup" aria-labelledby="film-label">
           <span id="film-label">Film</span>
           <label class="pill"><input type="radio" name="film" value="white" checked><span>Putih</span></label>
           <label class="pill"><input type="radio" name="film" value="clear"><span>Bening</span></label>
           <label class="pill"><input type="radio" name="film" value="kraft"><span>Kraft</span></label>
           <label class="pill"><input type="radio" name="film" value="alufoil"><span>Aluminium foil doff</span></label>
         </div>
-        <div class="viewer-options" role="radiogroup" aria-labelledby="sides-label">
+        <div class="viewer-options standard-only" role="radiogroup" aria-labelledby="sides-label">
           <span id="sides-label">Bentuk sisi</span>
           <label class="pill"><input type="radio" name="sides" value="curved"><span>Lengkung alami</span></label>
           <label class="pill"><input type="radio" name="sides" value="straight" checked><span>Sisi lurus</span></label>
@@ -237,15 +244,16 @@
         <!-- The bag the customer sets up. configurator.js reads these inputs and sends them to the 3D view. -->
         <div class="bag bag-builder" id="bag-builder">
           <h3>Kemasan Anda</h3>
-          <p>Atur spout, ukuran, dan nozzle. Tampilan 3D langsung mengikuti.</p>
-          <div class="builder-row" role="radiogroup" aria-labelledby="position-label">
+          <p class="standard-only">Atur spout, ukuran, dan nozzle. Tampilan 3D langsung mengikuti.</p>
+          <p class="unique-only">Apel ini adalah contoh pouch bentuk unik, dipotong die-cut mengikuti garis luarnya sendiri. Putar kemasannya, buka spout, dan coba warna nozzle. Ingin bentuk lain? Tanyakan ke tim sales kami.</p>
+          <div class="builder-row standard-only" role="radiogroup" aria-labelledby="position-label">
             <span class="builder-label" id="position-label">Posisi spout</span>
             <div class="choice-row">
               <label class="choice"><input type="radio" name="position" value="corner" checked><span>Sudut</span></label>
               <label class="choice"><input type="radio" name="position" value="center"><span>Tengah</span></label>
             </div>
           </div>
-          <div class="builder-row size-pop" id="size-pop">
+          <div class="builder-row size-pop standard-only" id="size-pop">
             <span class="builder-label" id="size-label">Ukuran</span>
             <div class="size-anchor">
               <button type="button" class="size-trigger" id="size-trigger" aria-expanded="false" aria-controls="size-panel" aria-labelledby="size-label size-summary" hidden>
@@ -290,7 +298,7 @@
               <label class="swatch swatch-any" title="Warna lain"><input type="color" id="cap-any" value="#e46f2a"><span class="visually-hidden">Warna lain</span></label>
             </div>
           </div>
-          <div class="builder-row" role="radiogroup" aria-labelledby="handle-label">
+          <div class="builder-row standard-only" role="radiogroup" aria-labelledby="handle-label">
             <span class="builder-label" id="handle-label">Pegangan</span>
             <div class="choice-row">
               <label class="choice"><input type="radio" name="handle" value="none" checked><span>Tanpa</span></label>
@@ -301,7 +309,7 @@
           <div class="bag-actions"><a href="#quote" class="btn btn-ink btn-sm" id="bag-ask">Tanya tentang kemasan ini <span class="ic" aria-hidden="true">→</span></a></div>
         </div>
 
-        <div class="design-card" id="design-card" hidden>
+        <div class="design-card standard-only" id="design-card" hidden>
           <h3>Coba desain Anda di kemasan ini</h3>
           <p>Setiap sisi kemasan bisa memakai desainnya sendiri, yang dapat menutupi seluruh sisi kecuali bagian bawah. Pilih file PNG atau JPG untuk melihatnya di tampilan 3D. File tetap di perangkat Anda sampai Anda sendiri yang mengirimnya.</p>
           <div class="face-switch" role="radiogroup" aria-label="Sisi yang didesain">

@@ -252,6 +252,8 @@ html:not(.js) .story-panel > .story-figure,html:not(.js) .story-panel > .story-s
 .pill input:checked+span{background:var(--base);color:var(--ink);box-shadow:none}
 .pill input:focus-visible+span{outline:3px solid var(--lime);outline-offset:2px}
 .preview-caption{font-size:13px;opacity:.6;text-align:center}
+/* the unique shape example: the parts of the form that only fit the standard bag step aside */
+.is-unique .standard-only,form:not(.is-unique) .unique-only{display:none}
 
 .bag-side{display:grid;gap:20px}
 .bag{background:#fff;border-radius:32px;padding:clamp(24px,3vw,36px)}

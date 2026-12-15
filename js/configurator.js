@@ -24,6 +24,9 @@
   // An old link to one of the four bags (#bag-side-small and so on) still lands on the products section.
   if (location.hash.startsWith('#bag-')) document.getElementById('products').scrollIntoView();
 
+  // The unique shape is an example to look at: only its nozzle colour can change, so the rest of the form steps aside.
+  const isUnique = () => form.querySelector('[name=shape]:checked')?.value === 'apple';
+
   /* The bag as it stands. The slider holds the size: it is always a whole number inside the range, while the number
      box next to it can hold a half-typed value until the customer leaves it. A colour from the picker unticks the
      swatches, so no ticked swatch means the picker's colour (browsers restore both on reload, and this follows). */
@@ -41,7 +44,7 @@
       handle: form.querySelector('[name=handle]:checked')?.value === 'with'
     };
     bag.title = T.bagTitle(bag);
-    bag.summary = T.bagSummary(bag);
+    bag.summary = isUnique() ? T.uniqueSummary(bag) : T.bagSummary(bag);
     bag.slug = `${position}-${bag.width}x${bag.length}`; // for file names: width × length
     return bag;
   }
@@ -75,7 +78,9 @@
       const input = label.querySelector('input');
       label.classList.toggle('is-picked', input === anyColour ? !form.querySelector('[name=cap]:checked') : input.checked);
     });
-    const rows = [
+    const rows = isUnique() ? [
+      [T.specs.shape, T.uniqueShape], [T.specs.position, T.position.corner], [T.specs.colour, bag.colourName]
+    ] : [
       [T.specs.length, `${bag.length} mm`], [T.specs.width, `${bag.width} mm`], [T.specs.thickness, `${FILM_THICKNESS} mic`],
       [T.specs.nozzle, `${bag.nozzle} mm`], [T.specs.position, bag.positionName], [T.specs.colour, bag.colourName],
       [T.specs.handle, bag.handle ? T.yes : T.no]
@@ -175,6 +180,7 @@
   form.addEventListener('submit', event => event.preventDefault());
   form.addEventListener('change', event => {
     const input = event.target;
+    if (input.name === 'shape') { setShape(); return; }
     if (input.name === 'film') { document.dispatchEvent(new CustomEvent('pouch:film', { detail: { film: input.value } })); return; }
     if (input.name === 'cap') update({ spec: false });
     else if (['position', 'handle', 'sides'].includes(input.name)) update({ cap: false });
@@ -186,10 +192,30 @@
 
   // A nozzle too wide for its bag is drawn at the largest size that fits, and the caption says so.
   const note = document.getElementById('preview-note'), plainNote = note.textContent;
+  let fitNote = plainNote;
   document.addEventListener('pouch:fit', event => {
     const { listed, drawn } = event.detail;
-    note.textContent = drawn < listed - .5 ? T.fitNote(Math.round(drawn), listed) : plainNote;
+    fitNote = drawn < listed - .5 ? T.fitNote(Math.round(drawn), listed) : plainNote;
+    if (!isUnique()) note.textContent = fitNote;
   });
+
+  /* Bag shape: the standard bag, or the apple pouch as an example of a unique shape. orbit.js loads the apple the
+     first time it is chosen and says how that went. */
+  function setShape() {
+    form.classList.toggle('is-unique', isUnique());
+    document.dispatchEvent(new CustomEvent('pouch:shape', { detail: { shape: isUnique() ? 'apple' : 'standard' } }));
+    update({ spec: false, cap: false });
+  }
+  function backToStandard() {
+    form.querySelector('[name=shape][value=standard]').checked = true;
+    setShape();
+  }
+  document.addEventListener('pouch:shape-state', ({ detail: { state } }) => {
+    if (state === 'failed') backToStandard();
+    note.textContent = state === 'failed' ? T.uniqueFailed : !isUnique() ? fitNote : state === 'loading' ? T.uniqueLoading : T.uniqueNote;
+  });
+  // Links to the design tool from elsewhere on the page need the standard bag, which is the one it works on.
+  document.querySelectorAll('a[href="#design-card"]').forEach(link => link.addEventListener('click', () => { if (isUnique()) backToStandard(); }));
 
   /* Designs. Each side of the bag can carry its own image; the back can also repeat the front, or stay plain.
      Images are read in the browser and painted onto the 3D bag. Nothing is uploaded: the customer saves a picture
