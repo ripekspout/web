@@ -40,6 +40,9 @@ const LEAD = { name: 'White film, leaving', from: 308, to: 319, ease: 'linear', 
 const ease = t => t < .5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2; // cubic in-out, so chapter seams have no jolt
 const lerp = (a, b, t) => a + (b - a) * t;
 
+// The frames halfway between two others in the same chapter, which phones play as well (js/film.js).
+export const HALVES = [...CHAPTERS, LEAD].flatMap(c => Array.from({ length: c.to - c.from }, (_, i) => c.from + i + .5));
+
 export function chapterOf(frame) {
   return CHAPTERS.findIndex(c => frame >= c.from && frame <= c.to);
 }

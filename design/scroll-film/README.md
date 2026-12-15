@@ -32,6 +32,7 @@ About 15 seconds a set, no packages to install, uses your installed Chrome or Ed
 ```
 node design/scroll-film/render.mjs                  # desktop set, 1280×800 → assets/film/desktop
 node design/scroll-film/render.mjs --size 900x1200  # phone set → assets/film/mobile
+node design/scroll-film/render.mjs --halves         # phone set's in-between frames, 675×900 (bag_0144_5.webp is 144.5)
 ```
 
 Other options: `--frames 1,40,70` renders just those frames, `--quality 0.72` sets the WebP quality,

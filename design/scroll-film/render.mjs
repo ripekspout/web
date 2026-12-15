@@ -3,6 +3,7 @@
 
    node design/scroll-film/render.mjs                    all frames, 1280x800, into assets/film/desktop
    node design/scroll-film/render.mjs --size 900x1200    the phone set, into assets/film/mobile
+   node design/scroll-film/render.mjs --halves           the phone set's in-between frames (bag_0144_5.webp), 675x900
    node design/scroll-film/render.mjs --frames 1,40,70   just those frames (quick check)
    node design/scroll-film/render.mjs --quality 0.72
    node design/scroll-film/render.mjs --serve --port 5510   only serve the repo, to open test.html
@@ -25,7 +26,7 @@ const RIG_TO_ROOT = path.relative(RIG_DIR, ROOT).split(path.sep).join('/'); // '
 const HERE_URL = '/' + path.relative(ROOT, HERE).split(path.sep).join('/'); // '/design/scroll-film'
 const args = Object.fromEntries(process.argv.slice(2).reduce((acc, a, i, all) =>
   a.startsWith('--') ? [...acc, [a.slice(2), all[i + 1] && !all[i + 1].startsWith('--') ? all[i + 1] : true]] : acc, []));
-const [W, H] = String(args.size || '1280x800').split('x').map(Number);
+const [W, H] = String(args.size || (args.halves ? '675x900' : '1280x800')).split('x').map(Number);
 const SET = args.set || (W >= H ? 'desktop' : 'mobile');
 const OUT = path.join(ROOT, 'assets', 'film', SET);
 const QUALITY = Number(args.quality || .8);
@@ -83,7 +84,7 @@ const server = http.createServer(async (req, res) => {
     else if (url.pathname === '/done') finish();
     else if (url.pathname.startsWith('/out/') && !args.serve) {
       const name = path.basename(url.pathname);
-      if (!/^bag_\d{4}\.webp$/.test(name)) { res.writeHead(400).end(); return; }
+      if (!/^bag_\d{4}(_5)?\.webp$/.test(name)) { res.writeHead(400).end(); return; }
       const data = body.slice(body.indexOf(',') + 1);
       await fs.writeFile(path.join(OUT, name), Buffer.from(data, 'base64'));
       saved++; if (saved % 10 === 0) console.log(`  ${saved} frames saved`);
@@ -117,7 +118,7 @@ const BROWSERS = [
 const browser = args.browser || BROWSERS.find(existsSync);
 if (!browser) { console.error('No Chrome or Edge found; pass --browser <path>'); process.exit(1); }
 const profile = await fs.mkdtemp(path.join(os.tmpdir(), 'pouch-rig-'));
-const page = `http://127.0.0.1:${port}${HERE_URL}/rig.html?w=${W}&h=${H}&q=${QUALITY}${args.frames ? '&frames=' + args.frames : ''}`;
+const page = `http://127.0.0.1:${port}${HERE_URL}/rig.html?w=${W}&h=${H}&q=${QUALITY}${args.frames ? '&frames=' + args.frames : ''}${args.halves ? '&halves=1' : ''}`;
 const gpu = args.gpu === 'off' ? ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] : ['--enable-gpu', '--ignore-gpu-blocklist', '--enable-unsafe-swiftshader'];
 console.log(`Rendering ${SET} frames ${W}x${H} → ${path.relative(ROOT, OUT)}`);
 const chrome = spawn(browser, ['--headless=new', `--user-data-dir=${profile}`, '--no-first-run', '--no-default-browser-check',

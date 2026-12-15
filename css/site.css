@@ -482,7 +482,10 @@ html:not(.js) .size-panel-head,html:not(.js) .size-done{display:none}
 .sf.is-live .sf-track.is-dragging,.lf-track.is-dragging{scroll-snap-type:none;cursor:grabbing}
 .sf.is-live .sf-arrows{display:flex;gap:10px;position:absolute;z-index:3;top:112px;right:var(--pad);opacity:0;pointer-events:none}
 .sf.is-live .sf-arrows:focus-within{opacity:1;pointer-events:auto}
-@media (max-width:820px),(orientation:portrait){.sf.is-live .sf-arrows{display:none}} /* phones swipe */
+@media (max-width:820px),(orientation:portrait){
+  .sf.is-live .sf-arrows{display:none} /* phones swipe */
+  .sf-light .top{backdrop-filter:none} /* blurring the turning bag under an almost solid bar costs a lot and barely shows */
+}
 .sf-arrows button{width:48px;height:48px;border-radius:50%;border:1px solid var(--base-15);background:transparent;cursor:pointer;font-size:18px;transition:background .2s,opacity .2s}
 .sf-arrows button:hover{background:var(--base-15)}
 .sf-arrows button:disabled{opacity:.3;cursor:default;background:transparent}

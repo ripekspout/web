@@ -97,12 +97,14 @@ async function createView(mount) {
     if (controls) controls.hidden = true;
   }
   renderer.domElement.addEventListener('webglcontextlost', event => { event.preventDefault(); fail(); });
+  let drawnWidth = 0, drawnHeight = 0;
   function draw() {
     pending = false;
     if (!ready || failed || document.hidden) return;
     const width = mount.clientWidth, height = mount.clientHeight;
     if (!width || !height) return;
-    renderer.setSize(width, height, false);
+    // Setting the size throws away the drawing buffer, even for the same size, so only when it has changed.
+    if (width !== drawnWidth || height !== drawnHeight) { renderer.setSize(width, height, false); drawnWidth = width; drawnHeight = height; }
     camera.aspect = width / height; camera.updateProjectionMatrix();
     camera.position.setFromSphericalCoords(viewDistance(width, height), Math.PI / 2 + tilt * Math.PI / 180, angle * Math.PI / 180);
     camera.position.y += viewCentre;
@@ -730,12 +732,14 @@ async function createView(mount) {
 
   /* Loads the unique shape example and gives it a spout like any other bag's, where the model says it sits. */
   function loadUnique() {
+    const breathe = () => new Promise(next => setTimeout(next)); // lets the page draw and react between the heavy steps
     return uniqueLoad ??= loader.loadAsync(new URL('../assets/apple_pouch.glb', import.meta.url).href).then(async ({ scene: root }) => {
       let seatPoints;
       root.traverse(node => {
         seatPoints ??= node.userData.spoutSeat;
         if (node.isMesh) node.material.envMapIntensity = .6;
       });
+      await breathe();
       const [a, b] = seatPoints.map(point => new THREE.Vector3(...point));
       const plastic = { roughness: .46, envMapIntensity: .5, vertexColors: true, side: THREE.DoubleSide };
       uniqueMaterials = {
@@ -747,9 +751,21 @@ async function createView(mount) {
       uniqueFit.group.position.addVectors(a, b).multiplyScalar(.5);
       uniqueFit.group.rotation.z = Math.atan2(b.y - a.y, b.x - a.x);
       unique.add(root, uniqueFit.group);
+      await breathe();
       uniqueBox.setFromObject(unique);
-      await renderer.compileAsync(unique, camera, scene); // ready before it is shown, so the turn doesn't stutter
-      root.traverse(node => { if (node.material?.map) renderer.initTexture(node.material.map); });
+      // Everything the graphics card needs is sent before the turn starts, so the turn doesn't stutter: the apple is
+      // drawn once and painted over with the bag on screen straight away, before either is shown.
+      await renderer.compileAsync(unique, camera, scene);
+      for (const map of new Set(root.children.map(node => node.material?.map).filter(Boolean))) {
+        renderer.initTexture(map);
+        await breathe();
+      }
+      if (!ready || failed) return;
+      unique.visible = true; pivot.visible = false;
+      renderer.render(scene, camera);
+      unique.visible = false; pivot.visible = true;
+      renderer.render(scene, camera);
+      await new Promise(next => requestAnimationFrame(() => requestAnimationFrame(next))); // the card catches up before the turn
     }).catch(error => { unique.clear(); uniqueLoad = null; throw error; }); // choosing it again tries again
   }
   function showUnique(on) {

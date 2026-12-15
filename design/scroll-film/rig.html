@@ -20,7 +20,7 @@ window.addEventListener('unhandledrejection', e => log('rejection: ' + (e.reason
 const mount = document.getElementById('config-stage');
 mount.style.width = W + 'px'; mount.style.height = H + 'px';
 window.__RIG = {};
-const { FRAMES, pose } = await import('./path.js');
+const { FRAMES, HALVES, pose } = await import('./path.js');
 await import('./.rig/pouch-rig.js');
 
 const started = performance.now();
@@ -29,13 +29,13 @@ while (!window.__RIG.view) {
   await new Promise(r => setTimeout(r, 50));
 }
 const view = window.__RIG.view;
-const list = ONLY ? ONLY.split(',').map(Number) : Array.from({ length: FRAMES }, (_, i) => i + 1);
+const list = q.has('halves') ? HALVES : ONLY ? ONLY.split(',').map(Number) : Array.from({ length: FRAMES }, (_, i) => i + 1);
 await log(`rendering ${list.length} frames at ${W}x${H}, webp q${QUALITY}, gl: ${view.glInfo()}`);
 for (const f of list) {
   view.set(pose(f));
   const canvas = view.render();
   const data = canvas.toDataURL('image/webp', QUALITY); // read straight after render, before the buffer is cleared
-  await fetch(`/out/bag_${String(f).padStart(4, '0')}.webp`, { method: 'POST', body: data });
+  await fetch(`/out/bag_${String(Math.floor(f)).padStart(4, '0')}${f % 1 ? '_5' : ''}.webp`, { method: 'POST', body: data });
 }
 await log(`done in ${((performance.now() - started) / 1000).toFixed(1)} s`);
 await fetch('/done', { method: 'POST' });

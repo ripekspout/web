@@ -39,7 +39,7 @@
   chapters.forEach((c, n) => { if (c.spin) { restIn[n] = c.from; restOut[n] = c.to; } });
   let spinMs = 0, spunOn = -1, cameFrom = -1; // time since coming to rest on chapter spunOn; the one before it
   function spinFrame() { // where chapter spunOn's turn has got to
-    const c = chapters[spunOn], n = c.to - c.from, at = Math.round((stacked.matches ? gentle : smooth)(clamp(spinMs / SPIN_MS, 0, 1)) * n);
+    const c = chapters[spunOn], n = c.to - c.from, at = snap((stacked.matches ? gentle : smooth)(clamp(spinMs / SPIN_MS, 0, 1)) * n);
     const prev = chapters[cameFrom];
     return prev && prev.spin && prev !== c && at < n / 4 && prev.to - prev.from === n ? prev.lead + at : c.from + at;
   }
@@ -52,6 +52,12 @@
   // between two chapters, rather than rushing through them with the strip.
   const SPIN_MS = stacked.matches ? 2200 : 1600, LEG_MS = 1100;
   const WAIT_MS = 12000; // the longest a turn waits for its frames
+  // Phones also have a frame between every two (bag_0144_5.webp is 144.5), because at their slower pace whole frames
+  // alone change only about 20 times a second, which looks like stutter. Those are three quarters of the size, and
+  // while the bag moves every frame is drawn at that size; the frames it rests on are sharp.
+  const STEP = portrait ? .5 : 1, MOVING = portrait ? .75 : 1;
+  const HALF_WAIT_MS = 1200; // the longest a turn waits for the in-between ones
+  const snap = f => Math.round(f / STEP) * STEP;
 
   // One empty panel in the strip per chapter: the strip only gives the sideways scroll; the stage draws everything.
   chapters.forEach(() => track.append(document.createElement('div')));
@@ -60,7 +66,7 @@
   /* Frames. All of them are downloaded (they are small), the ones the next move needs first. Unpacked, one is about 4 MB,
      so only those around the chapter on screen are kept as bitmaps, and the rest as the files they came in. */
   const VERSION = 2; // raise this whenever the frames are rendered again: browsers keep the old ones for 30 days
-  const files = new Array(FRAMES + 1), bitmaps = new Array(FRAMES + 1), asked = new Set(), failed = new Set();
+  const arrived = new Set(), bitmaps = new Map(), asked = new Set(), failed = new Set();
   const range = (a, b) => Array.from({ length: b - a + 1 }, (_, n) => a + n);
   const resting = [...new Set([1, ...restIn, ...restOut, ...chapters.map(c => c.lead)])];
   function turnFrames(n, before) { // the frames chapter n's turn draws, arriving from chapter `before`
@@ -70,6 +76,9 @@
   // the frames between resting on the chapter before n and resting on n
   const legFrames = (n, before) => chapters[n].spin ? turnFrames(n, before) : n === 0 ? [1]
     : range(chapters[n - 1].spin ? chapters[n].from : restOut[n - 1], chapters[n].to);
+  // the in-between frames of a list of whole ones; there are none between two chapters
+  const runs = chapters.flatMap(c => [[c.from, c.to], ...(c.lead !== c.from ? [[c.lead, FRAMES]] : [])]);
+  const halves = list => STEP === 1 ? [] : list.filter(f => list.includes(f + 1) && runs.some(([a, b]) => f >= a && f < b)).map(f => f + .5);
   const after = n => n >= LAST ? 0 : n + 1;
   // every fourth frame first, so that a move made early still has even steps
   const coarse = list => list.filter((_, n) => n % 4 === 0 || n === list.length - 1);
@@ -80,15 +89,16 @@
     const key = `${i}|${spunOn}|${cameFrom}|${turning}|${Math.floor(bag)}|${Math.ceil(bag)}`;
     if (key === planned) return;
     planned = key;
-    const now = [...(turning ? turnFrames(spunOn, cameFrom) : []), ...(i !== spunOn || !chapters[i].spin ? spread(legFrames(i, spunOn)) : [])];
+    const withHalves = list => [...spread(list), ...halves(list)];
+    const now = [...(turning ? withHalves(turnFrames(spunOn, cameFrom)) : []), ...(i !== spunOn || !chapters[i].spin ? withHalves(legFrames(i, spunOn)) : [])];
     if (Math.abs(bag - i) <= 2) // the bag is still on its way here: the chapters in between
-      for (let n = Math.min(Math.floor(bag), i) + 1; n <= Math.max(Math.ceil(bag), i); n++) if (!chapters[n].spin) now.unshift(...spread(legFrames(n, n - 1)));
-    const near = [...new Set([...now, restIn[i], restOut[i], ...spread(legFrames(after(i), i)), ...resting])];
+      for (let n = Math.min(Math.floor(bag), i) + 1; n <= Math.max(Math.ceil(bag), i); n++) if (!chapters[n].spin) now.unshift(...withHalves(legFrames(n, n - 1)));
+    const near = [...new Set([...now, restIn[i], restOut[i], ...withHalves(legFrames(after(i), i)), ...resting])];
     keep = new Set(near);
     queue = near.slice();
     for (let n = after(after(i)), from = after(i); n !== i; from = n, n = after(n)) queue.push(...spread(legFrames(n, from)));
     queue.push(...range(1, FRAMES)); // whatever is left
-    bitmaps.forEach((held, f) => { if (held && !keep.has(f)) { held.image.close(); delete bitmaps[f]; } });
+    bitmaps.forEach((held, f) => { if (!keep.has(f)) { held.image.close(); bitmaps.delete(f); } });
     for (let n = 0; n < 12; n++) load();
     unpack();
   }
@@ -99,42 +109,71 @@
     if (!f) return;
     loading++; asked.add(f);
     try {
-      const response = await fetch(`/assets/film/${SET.dir}/bag_${String(f).padStart(4, '0')}.webp?v=${VERSION}`);
-      if (!response.ok) throw 0;
-      files[f] = await response.blob();
+      const name = String(Math.floor(f)).padStart(4, '0') + (f % 1 ? '_5' : '');
+      await download(f, `/assets/film/${SET.dir}/bag_${name}.webp?v=${VERSION}`);
+      arrived.add(f);
       unpack();
     } catch { failed.add(f); /* a missing frame: its neighbours stand in */ }
     loading--;
     load();
   }
+  // Downloading and unpacking happen in a worker (js/film-worker.js), or here if that can't run.
+  const asking = new Map(), files = new Map(); // files: only used without the worker
+  let worker = null, jobs = 0, answered = false;
+  try {
+    worker = new Worker('/js/film-worker.js');
+    worker.onmessage = ({ data: { id, result } }) => { answered = true; asking.get(id)(result); asking.delete(id); };
+    worker.onerror = () => { if (!answered) { worker = null; asking.forEach(done => done()); asking.clear(); } }; // it never started
+  } catch { /* no workers */ }
+  const ask = job => new Promise(done => { asking.set(++jobs, done); worker.postMessage({ id: jobs, ...job }); });
+  async function download(f, url) {
+    const done = worker ? await ask({ f, url }) : undefined;
+    if (done === false) throw 0;
+    if (done) return;
+    const response = await fetch(url);
+    if (!response.ok) throw 0;
+    files.set(f, await response.blob());
+  }
+  async function picture(f, crop, options) {
+    if (!worker) return createImageBitmap(files.get(f), ...crop, options);
+    const image = await ask({ f, crop, options });
+    if (!image) throw 0;
+    return image;
+  }
   const busy = new Set();
   async function unpack() {
     if (unpacking >= 3) return;
-    const f = turnUnderWay() ? 0 /* leave it undisturbed */ : queue.find(n => keep.has(n) && files[n] && !bitmaps[n] && !busy.has(n) && !failed.has(n));
+    const f = turnUnderWay() ? 0 /* leave it undisturbed */ : queue.find(n => keep.has(n) && arrived.has(n) && !bitmaps.has(n) && !busy.has(n) && !failed.has(n));
     if (!f) return;
     unpacking++; busy.add(f);
     try {
       const spins = chapters.some(c => c.spin && (f >= c.from && f <= c.to || f >= c.lead && f < c.lead + (c.to - c.from + 1) / 4));
       const [x, y, w, h] = spins ? SET.bag : [0, 0, SET.w, SET.h];
-      const image = await createImageBitmap(files[f], x, y, w, h);
-      if (keep.has(f)) bitmaps[f] = { image, x, y, w, h }; else image.close();
-      if (Math.abs(f - shown) < 6 || f === 1) { shown = -1; kick(); } // a closer frame than the one on screen
+      const half = f % 1 !== 0, size = half ? MOVING : 1; // in-between files are already small
+      const image = await picture(f, [x, y, w, h].map(v => v * size),
+        half || MOVING === 1 || resting.includes(f) ? undefined : { resizeWidth: w * MOVING, resizeHeight: h * MOVING, resizeQuality: 'medium' });
+      if (keep.has(f)) bitmaps.set(f, { f, image, x, y, w, h }); else image.close();
+      if (Math.abs(f - shown) < Math.abs(onCanvas - shown)) { shown = -1; kick(); } // a closer frame than the one on screen
     } catch { failed.add(f); }
     unpacking--; busy.delete(f);
     unpack();
   }
   const turnUnderWay = () => chapters[spunOn]?.spin && spinMs > 0 && spinMs < SPIN_MS;
-  const turnReady = () => turnFrames(spunOn, cameFrom).every(f => bitmaps[f] || failed.has(f));
+  const unpacked = f => bitmaps.has(f) || failed.has(f);
+  const turnReady = () => {
+    const list = turnFrames(spunOn, cameFrom);
+    return list.every(unpacked) && (waited > HALF_WAIT_MS || halves(list).every(unpacked));
+  };
   function nearest(f) {
-    for (let d = 0; d <= FRAMES; d++) {
-      if (bitmaps[f - d]) return bitmaps[f - d];
-      if (bitmaps[f + d]) return bitmaps[f + d];
+    for (let d = 0; d <= FRAMES; d += STEP) {
+      const held = bitmaps.get(f - d) || bitmaps.get(f + d);
+      if (held) return held;
     }
     return null;
   }
 
   /* Drawing */
-  let W = 0, H = 0, DPR = 1, shown = -1;
+  let W = 0, H = 0, DPR = 1, shown = -1, onCanvas = Infinity; // the frame asked for, and the one that stood in for it
   function resize() {
     DPR = Math.min(2, window.devicePixelRatio || 1);
     W = stage.clientWidth; H = stage.clientHeight;
@@ -157,6 +196,7 @@
     ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
     ctx.clearRect(0, 0, W, H);
     if (!bitmap) return;
+    onCanvas = bitmap.f;
     ctx.drawImage(bitmap.image, rect.x + bitmap.x * s, rect.y + bitmap.y * s, bitmap.w * s, bitmap.h * s);
     if (rect.fade) { // the frame ends above the copy: fade its lower edge so a close-up isn't cut by a hard line
       const top = rect.y + rect.h * .8, fade = ctx.createLinearGradient(0, top, 0, rect.y + rect.h);
@@ -184,10 +224,17 @@
     const k = clamp(gap > 0 ? Math.floor(bag + 1e-6) : Math.ceil(bag - 1e-6) - 1, 0, LAST - 1);
     if (chapters[k + 1].spin) { bag = gap > 0 ? Math.min(current, k + 1) : Math.max(current, k); return; }
     // give the frames of a move a moment to arrive, unless the strip is already further on
-    if (Number.isInteger(bag) && Math.abs(gap) <= 1 && legWaited < 2000 && !coarse(legFrames(k + 1, k)).every(f => bitmaps[f] || failed.has(f))) { legWaited += dt; return; }
+    if (Number.isInteger(bag) && Math.abs(gap) <= 1 && legWaited < 2000 && !coarse(legFrames(k + 1, k)).every(unpacked)) { legWaited += dt; return; }
     legWaited = 0;
     const step = Math.max(1, Math.abs(target - bag)) * dt / LEG_MS;
     bag = Math.abs(gap) <= step ? current : bag + Math.sign(gap) * step;
+  }
+  // Writing a style costs a repaint even when nothing changed, so each is only written when its value is new.
+  const written = new Map();
+  function style(el, name, value) {
+    let held = written.get(el);
+    if (!held) written.set(el, held = {});
+    if (held[name] !== value) el.style[name] = held[name] = value;
   }
   function tick() {
     raf = 0;
@@ -195,7 +242,7 @@
     if (Math.abs(target - current) < .0005) current = target;
     if (!stacked.matches) bag = current;
     const k = Math.min(LAST - 1, Math.floor(bag)), t = bag - k;
-    let frame = Math.round(lerp(restOut[k], restIn[k + 1], t));
+    let frame = snap(lerp(restOut[k], restIn[k + 1], t));
     const side = lerp(chapters[k].side, chapters[k + 1].side, smooth(t));
     const i = Math.round(current);
     const waiting = chapters[spunOn]?.spin ? spinFrame() : null; // the film the bag shows until it spins on; a turn it is still in finishes
@@ -215,11 +262,11 @@
     }
     chapters.forEach((c, n) => {
       const d = current - n, opacity = clamp(1 - Math.abs(d) * 2.2, 0, 1), y = clamp(d, -1, 1) * -30;
-      c.el.style.opacity = opacity.toFixed(3);
-      c.el.style.visibility = opacity > 0 ? 'visible' : 'hidden';
-      c.el.inert = opacity < .5;
+      style(c.el, 'opacity', opacity.toFixed(3));
+      style(c.el, 'visibility', opacity > 0 ? 'visible' : 'hidden');
+      if (c.el.inert !== opacity < .5) c.el.inert = opacity < .5;
       // side by side the copy is centred in the stage's height; stacked it sits at the bottom
-      c.el.style.transform = stacked.matches ? `translateY(${y.toFixed(1)}px)` : `translateY(calc(-50% + ${y.toFixed(1)}px))`;
+      if (opacity > 0) style(c.el, 'transform', stacked.matches ? `translateY(${y.toFixed(1)}px)` : `translateY(calc(-50% + ${y.toFixed(1)}px))`);
     });
     plan();
     paintBars();
@@ -272,7 +319,7 @@
   root.addEventListener('focusout', () => { focused = false; });
   function paintBars() {
     const i = Math.round(current), fill = clamp(elapsed / AUTO_MS, 0, 1);
-    bars.forEach((bar, n) => { bar.style.transform = `scaleX(${n < i ? 1 : n === i ? fill.toFixed(4) : 0})`; });
+    bars.forEach((bar, n) => { style(bar, 'transform', `scaleX(${n < i ? 1 : n === i ? fill.toFixed(stacked.matches ? 2 : 4) : 0})`); }); // a phone's bars are about 35px wide
   }
   function restart() {
     restarting = true;
