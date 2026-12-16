@@ -432,6 +432,7 @@ html:not(.js) .size-panel-head,html:not(.js) .size-done{display:none}
 .sf.hero{padding:0;overflow:visible;background:var(--base);color:var(--base)}
 .sf-stage{position:relative;display:flex;align-items:center;min-height:100vh;min-height:100svh;overflow:hidden;background:var(--forest);transition:background-color .6s var(--ease)}
 .sf-canvas{position:absolute;inset:0;width:100%;height:100%;display:none}
+.sf-halftone{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 .sf-still{position:absolute;inset:0}
 .sf-still img{width:100%;height:100%;object-fit:contain;transform:translateX(16%)}
 .sf-copy{position:relative;z-index:1;width:100%;padding-top:130px;padding-bottom:72px}
