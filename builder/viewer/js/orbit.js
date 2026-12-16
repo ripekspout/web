@@ -44,7 +44,7 @@ async function createView(mount) {
     light.position.set(...position); scene.add(light);
   }
   const pivot = new THREE.Group(); scene.add(pivot);
-  let body, spout, handleGroup, baseHeight = .28, frameTall = .28, frameWide = .17, widthFit = 1.3, ready = false, pending = false, failed = false;
+  let body, spout, handleGroup, baseHeight = .28, frameTall = .28, fullTall = 0, frameWide = .17, widthFit = 1.3, ready = false, pending = false, failed = false;
   const spoutHome = new THREE.Vector3();
   let variant = 'corner', wantedVariant = 'corner'; // where the spout sits: on the top corner, or centred
   const shape = { bodyW: 1, bodyH: 1, straightSides: 0 };
@@ -121,13 +121,13 @@ async function createView(mount) {
     mount.classList.add('is-ready');
     if (!unique.visible) { // the page draws its measuring line beside the bag: edges as shares of the stage
       const half = viewDistance(width, height) * zoom * Math.tan(15 * Math.PI / 180), share = y => .5 - (y - viewCentre) / half / 2;
-      document.dispatchEvent(new CustomEvent('pouch:edges', { detail: { top: share(bodyBox.max.y * shape.bodyH), bottom: share(bodyBox.min.y * shape.bodyH),
+      document.dispatchEvent(new CustomEvent('pouch:edges', { detail: { top: share(bodyBox.max.y * shape.bodyH), bottom: share(bodyBox.min.y * shape.bodyH), level: Math.abs(tilt - baseTilt) < 9 && zoom < 1.05,
         right: .5 + (bodyBox.max.x - bodyBox.min.x) * shape.bodyW / half / 4 * height / width } }));
     }
   }
   function requestDraw() { if (!pending && !failed) { pending = true; requestAnimationFrame(draw); } }
   // Far enough back to fit the framed height, or the framed width where the view is narrow.
-  function viewDistance(width, height) { return 2.95 * Math.max(frameTall, frameWide * widthFit * height / width) / (zoom * 1.5); }
+  function viewDistance(width, height) { return 2.95 * Math.max(frameTall, fullTall * 1.26, frameWide * widthFit * height / width) / (zoom * (unique.visible ? 1.4 : 1.565)); }
   function clampPan() {
     const room = baseHeight * .7 * (1 - 1 / zoom); // none at 1x, so the pouch can never be lost off-screen
     panX = Math.max(-room, Math.min(room, panX));
@@ -296,7 +296,7 @@ async function createView(mount) {
     if (unique.visible) {
       frameTall = baseHeight = uniqueBox.max.y - uniqueBox.min.y;
       frameWide = uniqueBox.max.x - uniqueBox.min.x;
-      widthFit = 1;
+      widthFit = 1; fullTall = 0;
       viewCentre = (uniqueBox.max.y + uniqueBox.min.y) / 2;
       requestDraw();
       return;
@@ -307,6 +307,7 @@ async function createView(mount) {
     const tall = top - bottom, wide = (bodyBox.max.x - bodyBox.min.x) * shape.bodyW;
     const share = Math.max(tall, shape.bodyW * naturalHeight) / naturalHeight; // this bag against the largest
     const slack = interactive && share < 1 ? share ** (-1 / 3) : 1;
+    fullTall = tall; // the tallest bags, and a center spout, still clear the header
     frameTall = tall * slack; frameWide = wide * slack;
     widthFit = .82 * naturalHeight / (bodyBox.max.x - bodyBox.min.x);
     baseHeight = Math.max(frameTall, frameWide * widthFit / .82);
@@ -599,7 +600,47 @@ async function createView(mount) {
   function stopTurn() {
     cancelAnimationFrame(turnFrame); turnFrame = 0;
     if (swapTo !== null) { showUnique(swapTo); swapTo = null; }
+    if (swapFilm) { swapFilm(); swapFilm = null; }
   }
+  let swapFilm = null; // the change a turn under way has yet to make
+  /* Starts where the drawn bag was left, so the change to 3D doesn't jump. */
+  document.addEventListener('pouch:pose', event => { angle = event.detail.angle; requestDraw(); });
+  /* One full turn; the change is made as the bag passes side-on, where it is thin. */
+  document.addEventListener('pouch:turn', event => {
+    stopTurn();
+    if (reduceMotion.matches) { event.detail.change(); return; }
+    swapFilm = event.detail.change;
+    const from = angle, started = performance.now(), sideOn = Math.ceil((angle - 90) / 180) * 180 + 90;
+    const step = now => {
+      const t = Math.min(1, Math.max(0, (now - started) / 900)), eased = 1 - (1 - t) ** 3;
+      angle = from + 360 * eased;
+      if (swapFilm && (angle >= sideOn || t === 1)) { swapFilm(); swapFilm = null; }
+      requestDraw();
+      turnFrame = t < 1 ? requestAnimationFrame(step) : 0;
+    };
+    turnFrame = requestAnimationFrame(step);
+  });
+  /* Turns the bag by x degrees around and y degrees up or down, for the arrow buttons. reset goes back to the opening view. */
+  let nudgeX = 0, nudgeY = 0;
+  document.addEventListener('pouch:nudge', event => {
+    const { x = 0, y = 0, reset } = event.detail, going = turnFrame && (nudgeX || nudgeY);
+    const left = going ? [nudgeX - angle, nudgeY - tilt] : [0, 0]; // presses in quick succession add up
+    stopTurn();
+    const fromX = angle, fromY = tilt, started = performance.now();
+    nudgeX = reset ? angle + ((((baseAngle - angle) % 360) + 540) % 360 - 180) : angle + left[0] + x;
+    nudgeY = reset ? baseTilt : Math.max(-75, Math.min(75, tilt + left[1] + y));
+    if (reset) { panX = panY = 0; setZoomGoal(1); }
+    if (reduceMotion.matches) { angle = nudgeX; tilt = nudgeY; nudgeX = nudgeY = 0; requestDraw(); return; }
+    const toX = nudgeX, toY = nudgeY;
+    const step = now => {
+      const t = Math.min(1, Math.max(0, (now - started) / 450)), eased = 1 - (1 - t) ** 3;
+      angle = fromX + (toX - fromX) * eased; tilt = fromY + (toY - fromY) * eased;
+      requestDraw();
+      turnFrame = t < 1 ? requestAnimationFrame(step) : 0;
+      if (!turnFrame) nudgeX = nudgeY = 0;
+    };
+    turnFrame = requestAnimationFrame(step);
+  });
   document.addEventListener('pouch:face', event => {
     stopTurn();
     const target = event.detail.face === 'back' ? FACE_ANGLE + 180 : FACE_ANGLE;

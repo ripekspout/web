@@ -55,7 +55,7 @@ section{padding-block:clamp(72px,9vw,150px)}
 /* shape, picture */
 [hidden]{display:none!important}.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 fieldset{border:0;padding:0}legend{padding:0;font-weight:500;margin-bottom:10px}
-.hero{grid-template-rows:auto 1fr auto}.stage{grid-row:1/3;grid-column:2}.say{grid-row:1/3}
+.hero{grid-template-rows:auto 1fr auto}.stage{grid-row:1/3;grid-column:2}.say{grid-row:1/3;grid-column:1}
 .pick{grid-column:3;grid-row:1;justify-self:end;width:min(100%,340px);padding-top:5vh;display:grid;gap:20px;position:relative;z-index:3}
 .set{grid-column:3;grid-row:2}
 .shapes{display:grid;grid-template-columns:1fr 1fr;gap:10px}
@@ -79,13 +79,36 @@ fieldset{border:0;padding:0}legend{padding:0;font-weight:500;margin-bottom:10px}
 @media(max-width:860px){.pick{position:absolute;left:14px;top:176px;width:80px;padding:0;gap:10px}.pick legend{position:absolute;clip-path:inset(50%)}.shapes{grid-template-columns:1fr;gap:8px}.shapes label{padding:5px 2px;font-size:14px;gap:0}.shapes img{height:54px;width:60px}
 .add{flex-direction:column;font-size:14px;line-height:1.15;padding:9px 4px;gap:6px;min-height:64px}.add i{width:24px;height:28px}.stage{height:auto;flex:1 0 43svh}.bag{margin-left:22px;max-height:112vw}.hero:has(.sheet:not([hidden])) .bag{scale:.74;transform-origin:50% 12%}
 .sheet{position:fixed;inset:auto 0 0;width:100%;max-width:none;max-height:52svh;border-radius:12px 12px 0 0;padding:12px 20px 14px;gap:8px;z-index:20;box-shadow:0 -14px 40px rgba(0,0,0,.22)}.ask{font-size:16px}}
+
+/* spout, size, turning */
+.panel{grid-column:3;grid-row:1/3;justify-self:end;width:min(100%,384px);padding-block:26px;display:flex;flex-direction:column;justify-content:space-between;gap:16px;position:relative;z-index:3}
+.panel .pick,.panel .set{width:100%;padding:0;justify-self:stretch;align-self:stretch}.panel .set{gap:16px}.tabs{display:none}
+.seg{background:#fff}.sheet .seg{background:#ECEDEE}.seg button{flex:1;border:0;background:none;min-height:44px;border-radius:4px;cursor:pointer;font-weight:500;font-size:16px}.seg button[aria-pressed=true]{background:var(--ink);color:#fff}
+.seg label:hover:not(:has(:checked)),.seg button:hover:not([aria-pressed=true]){background:rgba(20,20,20,.08)}
+legend output{font-weight:400;margin-left:6px}
+.sw{display:flex;justify-content:space-between}.sw label{position:relative;width:40px;height:40px;border-radius:50%;background:var(--c);box-shadow:inset 0 0 0 1px rgba(0,0,0,.2);cursor:pointer;transition:box-shadow .2s}
+.sw label:hover{box-shadow:inset 0 0 0 1px rgba(0,0,0,.2),0 0 0 3px rgba(255,255,255,.75)}.sw label:has(:checked),.sw .on{box-shadow:inset 0 0 0 1px rgba(0,0,0,.2),0 0 0 3px #fff,0 0 0 6px var(--ink)!important}.sw label:has(:focus-visible){outline:3px solid var(--red);outline-offset:7px}
+.sw input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;margin:0}.sw .any{background:conic-gradient(#e33,#ec3,#3b5,#3bd,#33d,#c3c,#e33)}
+.sz{display:grid;grid-template-columns:62px 1fr auto;align-items:center;gap:14px;font-weight:500;min-height:44px}.sz input[type=range]{grid-column:auto}
+.mm{background:#fff;border-radius:6px;display:flex;align-items:center;padding-right:10px;font-size:16px}.mm:focus-within{outline:3px solid var(--red)}.mm input{width:56px;height:44px;border:0;background:none;text-align:right;padding:0 6px 0 4px;font-size:16px;font-variant-numeric:tabular-nums;outline:0;appearance:textfield}.mm input::-webkit-inner-spin-button{display:none}
+.turn{grid-column:1;grid-row:1/3;align-self:end;padding-bottom:28px;position:relative;z-index:2}.turn p{max-width:25ch;font-size:16px;line-height:1.35;margin-bottom:12px}.turn div{display:flex;gap:6px}
+.turn button{width:44px;height:44px;border:0;border-radius:6px;background:#fff;cursor:pointer;display:grid;place-items:center;font-weight:500;font-size:16px;transition:background .2s}.turn .rs{width:auto;padding:0 14px}.turn button:hover{background:var(--ink);color:#fff}.turn button:active{scale:.95}
+.dim{transition:opacity .2s}.panel .sheet{top:20px;width:calc(100% - 2*clamp(20px,2.6vw,44px));max-width:none;max-height:calc(100% - 30px)}
+@media(min-width:861px) and (max-width:1180px){.hero{grid-template-columns:1fr minmax(0,32vw) 1.25fr}h1{font-size:4.6vw}}
+@media(min-width:861px) and (max-height:820px){h1{font-size:clamp(38px,4.4vw,64px)}.say{padding-top:2vh}.say p{margin-top:14px;font-size:17px}.panel{padding-block:8px 12px;gap:8px}.panel .pick,.panel .set{gap:8px}.pick legend{display:none}.shapes label{display:flex;justify-content:center;padding:4px 8px}.shapes img{height:44px;width:44px}.add{min-height:48px}.add i{height:30px;width:24px}
+.row2{display:grid;grid-template-columns:128px 1fr;align-items:center}.row2 legend{float:left;margin:0;font-size:16px;line-height:1.15}.row2 legend output{display:block;margin:0}.sw label{width:30px;height:30px}.turn{padding-bottom:14px}.turn p{margin-bottom:8px;font-size:15px}.shapes label{align-items:center}.panel .sheet{top:4px;max-height:calc(100% - 8px);padding-block:8px;gap:6px}}
+@media(max-width:860px){.panel{display:contents}.panel .pick{width:80px;gap:8px}.hero .stage{min-height:338px;flex-basis:40svh}
+.panel .set{padding:0 20px 14px;gap:8px}.tabs{display:flex;background:none;padding:0;gap:22px}.tabs button{flex:none;padding:0;border-radius:0;border-bottom:3px solid transparent;font-size:17px}.tabs button[aria-pressed=true]{background:none;color:inherit;border-color:var(--red)}.tabs button:hover{background:none!important}.set[data-tab=spout] .t-size,.set[data-tab=size] .t-spout{display:none}.t-spout legend{position:absolute;clip-path:inset(50%)}.set .row2,.set .sz{min-height:50px}.sw{align-items:center;height:50px}.sw label{width:38px;height:38px}.apple .sw{margin-top:6px}
+.turn{position:absolute;left:14px;top:448px;padding:0;width:80px}.turn p,.turn .lr,.turn .rs{display:none}.turn div{gap:4px}.turn button{width:38px}.apple .turn{top:356px}.panel .sheet{width:100%;top:auto;max-height:52svh}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style></head><body>
 <nav class="w"><a href="#top"><img src="img/repack-logo.png" alt="REPACK"></a><span class="s"></span><a class="l" href="#films">Films</a><a class="l" href="#less">Less plastic</a><a class="l" href="#contact">Contact</a><span>EN / ID</span></nav>
 <main id="top">
 <div class="hero" id="hero">
- <div class="say w"><h1>Set up your spout bag.</h1><p>For liquids, powders and gels. Choose the film and size, then send it to our sales team.</p></div>
- <div class="stage"><div class="bag" id="bag"><canvas id="c" width="660" height="1160" role="img" aria-label="Spout bag, drag to turn it"></canvas><div class="stage-wrap"><div id="config-stage"></div><div class="rotation-controls" hidden></div></div><span class="dim dh" id="dh">230 mm</span></div><p class="wait" id="wait" role="status" hidden>Putting your picture on the bag</p></div>
- <div class="pick w">
+ <div class="say w"><h1>Set up your spout bag.</h1><p>For liquids, powders and gels. Choose the film, spout and size, then send it to our sales team.</p></div>
+ <div class="stage"><div class="bag" id="bag"><canvas id="c" width="660" height="1160" role="img" aria-label="Spout bag, drag to turn it"></canvas><div class="stage-wrap"><div id="config-stage"></div><div class="rotation-controls" hidden></div></div><span class="dim dh" id="dh">230 mm</span></div><p class="wait" id="wait" role="status" hidden>Getting the 3D bag ready</p></div>
+ <div class="panel w">
+ <div class="pick">
   <fieldset id="shape"><legend>Bag shape</legend><div class="shapes">
    <label><input type="radio" name="shape" value="standard" checked><img src="img/a_white_00.webp" alt="">Standard</label>
    <label><input type="radio" name="shape" value="apple"><img src="img/a_apple_00.webp" alt="">Apple</label></div></fieldset>
@@ -100,10 +123,15 @@ fieldset{border:0;padding:0}legend{padding:0;font-weight:500;margin-bottom:10px}
   <div class="acts"><button type="button" id="swap">Choose a picture</button><button type="button" id="rm">Remove</button></div>
   <p class="note" id="note" role="status"></p>
  </div>
- <div class="set w std">
-  <label class="r">Length <output id="ol">230 mm</output><input id="l" type="range" min="100" max="350" value="230"></label>
-  <label class="r">Width <output id="ow">140 mm</output><input id="wd" type="range" min="80" max="260" value="140"></label>
+ <div class="set w" id="set" data-tab="spout">
+  <div class="seg tabs std" role="group" aria-label="What to change"><button type="button" data-tab="spout" aria-pressed="true">Spout</button><button type="button" data-tab="size" aria-pressed="false">Size</button></div>
+  <fieldset class="row2 std t-spout"><legend>Spout position</legend><div class="seg"><label><input type="radio" name="pos" value="corner" checked>Corner</label><label><input type="radio" name="pos" value="center">Center</label></div></fieldset>
+  <fieldset class="row2 t-spout"><legend>Spout colour <output id="cn">White</output></legend><div class="sw"><label style="--c:#f4f2ec" title="White"><input type="radio" name="cap" value="#f4f2ec" data-n="White" checked><span class="vh">White</span></label><label style="--c:#1f2321" title="Black"><input type="radio" name="cap" value="#1f2321" data-n="Black"><span class="vh">Black</span></label><label style="--c:#c8302c" title="Red"><input type="radio" name="cap" value="#c8302c" data-n="Red"><span class="vh">Red</span></label><label style="--c:#2457b3" title="Blue"><input type="radio" name="cap" value="#2457b3" data-n="Blue"><span class="vh">Blue</span></label><label style="--c:#2e8a4b" title="Green"><input type="radio" name="cap" value="#2e8a4b" data-n="Green"><span class="vh">Green</span></label><label style="--c:#f1c232" title="Yellow"><input type="radio" name="cap" value="#f1c232" data-n="Yellow"><span class="vh">Yellow</span></label><label class="any" title="Any colour"><input type="color" id="any" value="#e46f2a"><span class="vh">Any colour</span></label></div></fieldset>
+  <div class="sz std t-size"><label for="l">Length</label><input id="l" type="range" min="100" max="350" value="230"><span class="mm"><input id="ln" type="number" inputmode="numeric" min="100" max="350" value="230" aria-label="Length in millimetres">mm</span></div>
+  <div class="sz std t-size"><label for="wd">Width</label><input id="wd" type="range" min="80" max="260" value="140"><span class="mm"><input id="wn" type="number" inputmode="numeric" min="80" max="260" value="140" aria-label="Width in millimetres">mm</span></div>
  </div>
+ </div>
+ <div class="turn w" role="group" aria-label="Turn the bag"><p>Drag the bag to turn it any way. Tap the cap to open it.</p><div><button type="button" class="lr" data-x="30" data-y="0" aria-label="Turn left"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M19 12H5m6-6-6 6 6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button><button type="button" class="lr" data-x="-30" data-y="0" aria-label="Turn right"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button><button type="button" class="ud" data-x="0" data-y="20" aria-label="Tip the bag back to see the base"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M12 19V5m-6 6 6-6 6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button><button type="button" class="ud" data-x="0" data-y="-20" aria-label="Tip the bag forward to see the top"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M12 5v14m-6-6 6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button><button type="button" class="rs" data-reset>Reset</button></div></div>
  <div class="bar"><div class="films std" id="f"></div><p class="ask" id="ask" hidden>The apple is an example of a custom shape, cut to its own outline. Tell our sales team which shape you want.</p><a class="go" id="go" target="_blank" rel="noopener"><span id="gol">Send this bag on WhatsApp</span><small id="got">Minimum order 10,000 pcs</small></a></div>
 </div>
 <section id="films" style="padding-bottom:0"><h2 class="w" style="margin-bottom:clamp(36px,4vw,64px)">Four films, printed front and back.</h2>
@@ -122,26 +150,28 @@ const art={front:null,back:null}; // each {image,url,size,x,y}; size and place a
 const apple=()=>val('shape')==='apple';
 const shown=()=>({front:art.front,back:val('back')==='own'?art.back:val('back')==='same'?art.front:null});
 const editing=()=>val('face')==='front'?'front':val('back')==='own'?'back':null;
-const live=()=>ready&&!apple()&&!!(shown().front||shown().back);
+const live=()=>ready; // the 3D bag has taken over from the drawn one
+const printed=()=>!apple()&&!!(shown().front||shown().back);
+let cap={hex:'#f4f2ec',name:'White'};
 
 /* the bag: drawn frames until a picture is added, then the site's 3D viewer */
 function size(){
- const l=+$('l').value,w=+$('wd').value,dh=$('dh');$('ol').textContent=dh.textContent=l+' mm';$('ow').textContent=w+' mm';
+ const l=+$('l').value,w=+$('wd').value,dh=$('dh');dh.textContent=l+' mm';
  const fit=Math.min(1,1.12/Math.max(l/230,(w/140)*.82)),ease=v=>v**.6,sx=ease(w/140)*fit,sy=ease(l/230)*fit;
  if(apple()){bag.style.transform='';dh.hidden=true}
  else if(live()){bag.style.transform='';dh.hidden=false;dh.style.transform=''}
  else{dh.hidden=false;bag.style.transform=`scale(${sx},${sy})`;dh.style.cssText=`transform:scale(${1/sx},1);transform-origin:left`}
  hero.classList.toggle('live',live());if(viewer)spec();
 }
-function spec(){send('pouch:spec',{straightSides:1,spout:'corner',handle:'none',across:+$('wd').value,tall:+$('l').value,widest:260,nozzle:10})}
-document.addEventListener('pouch:edges',({detail:d})=>{if(!live())return;const h=$('dh').style;h.top=d.top*100+'%';h.height=(d.bottom-d.top)*100+'%';h.left=`calc(${Math.min(d.right,.86)*100}% + ${innerWidth<861?6:22}px)`});
+function spec(){send('pouch:spec',{straightSides:1,spout:val('pos'),handle:'none',across:+$('wd').value,tall:+$('l').value,widest:260,nozzle:10})}
+document.addEventListener('pouch:edges',({detail:d})=>{if(!live())return;const h=$('dh').style;h.opacity=d.level?1:0;h.top=d.top*100+'%';h.height=(d.bottom-d.top)*100+'%';h.left=`calc(${Math.min(d.right,.86)*100}% + ${innerWidth<861?6:22}px)`});
 function paint(){const pack=a=>a&&{image:a.image,size:a.size,x:a.x,y:a.y},v=shown();send('pouch:art',{front:pack(v.front),back:pack(v.back)})}
-function load(){
- if(viewer)return viewer;$('wait').hidden=false;
+function load(say){
+ if(viewer)return viewer;if(say)$('wait').hidden=false;
  return viewer=new Promise((ok,no)=>{const m=$('config-stage');
   new MutationObserver((_,o)=>{if(m.classList.contains('is-ready')){o.disconnect();ok()}}).observe(m,{attributes:true});setTimeout(no,25000);
-  import('./viewer/js/orbit.js').then(()=>{spec();send('pouch:film',{film:F[film][0]});paint()}).catch(no)})
- .then(()=>{ready=true;size()}).catch(()=>{viewer=null;$('note').textContent='The 3D view could not load, so your picture can’t be shown here. You can still send it to our sales team on WhatsApp.'}).finally(()=>$('wait').hidden=true);
+  import('./viewer/js/orbit.js').then(()=>{spec();send('pouch:film',{film:F[film][0]});send('pouch:cap',{colour:cap.hex});paint()}).catch(no)})
+ .then(()=>{send('pouch:pose',{angle:20+s.frame*10});if(apple())send('pouch:shape',{shape:'apple'});ready=true;size()}).catch(()=>{viewer=null;$('note').textContent='The 3D view could not load, so your choices can’t be shown on the bag. You can still send them to our sales team on WhatsApp.';$('wait').textContent=$('note').textContent;setTimeout(()=>$('wait').hidden=true,6000)}).then(()=>{if(ready)$('wait').hidden=true});
 }
 
 /* picture panel */
@@ -160,7 +190,7 @@ $('sheet').onkeydown=e=>{if(e.key==='Escape')$('done').click()};
 $('file').onchange=()=>{const f=$('file').files[0];$('file').value='';if(!f)return;
  if(!/^image\/(png|jpeg|webp)$/.test(f.type)){open();$('note').textContent='Please choose a PNG, JPG or WebP picture.';return}
  const url=URL.createObjectURL(f),image=new Image;
- image.onload=async()=>{const k=editing()||'front';if(art[k])URL.revokeObjectURL(art[k].url);art[k]={image,url,size:.6,x:.5,y:.5};$('note').textContent='The picture stays on your device until you send it.';sync();open();await load();sync();face()};
+ image.onload=async()=>{const k=editing()||'front';if(art[k])URL.revokeObjectURL(art[k].url);art[k]={image,url,size:.6,x:.5,y:.5};$('note').textContent='The picture stays on your device until you send it.';sync();open();await load(true);sync();face()};
  image.onerror=()=>{URL.revokeObjectURL(url);open();$('note').textContent='That picture could not be opened. Try another file.'};image.src=url};
 $('rm').onclick=()=>{const k=editing();URL.revokeObjectURL(art[k].url);art[k]=null;$('note').textContent='Picture removed.';sync()};
 const face=()=>{if(ready)send('pouch:face',{face:val('face')})};
@@ -168,16 +198,29 @@ document.querySelectorAll('[name=face]').forEach(i=>i.onchange=()=>{sync();face(
 for(const i of ['as','ax','ay'])$(i).oninput=()=>{const a=art[editing()];a.size=$('as').value/100;a.x=$('ax').value/100;a.y=$('ay').value/100;paint()};
 
 /* shape and film */
-document.querySelectorAll('[name=shape]').forEach(i=>i.onchange=()=>{hero.classList.toggle('apple',apple());$('sheet').hidden=true;$('ask').hidden=!apple();hero.style.setProperty('--ground',apple()?'#CFE0C0':F[film][3]);s.turnTo(apple()?'a_apple':'a_'+F[film][0]);size();link()});
+document.querySelectorAll('[name=shape]').forEach(i=>i.onchange=()=>{hero.classList.toggle('apple',apple());$('sheet').hidden=true;$('ask').hidden=!apple();hero.style.setProperty('--ground',apple()?'#CFE0C0':F[film][3]);ready?send('pouch:shape',{shape:val('shape')}):s.turnTo(apple()?'a_apple':'a_'+F[film][0]);size();link()});
 F.forEach(([k,n,c],i)=>{const b=document.createElement('button');b.innerHTML=`<i style="background:${c}"></i>${n}`;b.onclick=()=>pick(i);$('f').append(b)});
-function pick(i,first){film=i;[...$('f').children].forEach((b,j)=>b.setAttribute('aria-pressed',j===i));hero.style.setProperty('--ground',F[i][3]);const n='a_'+F[i][0];first||live()?s.show(n):s.turnTo(n);send('pouch:film',{film:F[i][0]});size();link()}
-$('l').oninput=$('wd').oninput=()=>{size();link()};
+function pick(i,first){film=i;[...$('f').children].forEach((b,j)=>b.setAttribute('aria-pressed',j===i));hero.style.setProperty('--ground',F[i][3]);const n='a_'+F[i][0];if(ready)send('pouch:turn',{change:()=>send('pouch:film',{film:F[i][0]})});else first?s.show(n):s.turnTo(n);size();link()}
+for(const [r,n] of [['l','ln'],['wd','wn']]){$(r).oninput=()=>{$(n).value=$(r).value;size();link()};
+ $(n).oninput=()=>{const v=+$(n).value;if(v>=+$(n).min&&v<=+$(n).max){$(r).value=v;size();link()}};$(n).onchange=()=>{$(r).value=$(n).value||$(r).value;$(n).value=$(r).value;size();link()}} // a number outside the range goes to the nearest one allowed
+
+/* spout: these need the 3D bag, so the first choice loads it */
+document.querySelectorAll('[name=pos]').forEach(i=>i.onchange=async()=>{link();await load(true);spec()});
+async function colour(hex,name){cap={hex,name};$('cn').textContent=name;$('any').parentNode.classList.toggle('on',name===hex);link();await load(true);send('pouch:cap',{colour:hex})}
+document.querySelectorAll('[name=cap]').forEach(i=>i.onchange=()=>colour(i.value,i.dataset.n));
+$('any').oninput=()=>{document.querySelectorAll('[name=cap]').forEach(i=>i.checked=false);colour($('any').value,$('any').value)};
+document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{$('set').dataset.tab=b.dataset.tab;document.querySelectorAll('.tabs button').forEach(o=>o.setAttribute('aria-pressed',o===b))});
+
+/* turning: drag, or the arrows. A vertical swipe on a phone scrolls the page, so phones tip the bag with the arrows. */
+document.querySelectorAll('.turn button').forEach(b=>b.onclick=async()=>{await load(true);send('pouch:nudge',{x:+b.dataset.x||0,y:+b.dataset.y||0,reset:'reset' in b.dataset})});
+bag.addEventListener('pointerdown',()=>load());
+if(innerWidth>860&&!navigator.connection?.saveData)addEventListener('load',()=>(self.requestIdleCallback||setTimeout)(()=>load(),{timeout:2500}));
 
 /* WhatsApp: the message carries the bag. A link can't carry a file, so the picture of the bag is saved to attach. */
 function link(){const v=shown(),where=v.front&&v.back?'front and back':v.front?'front':'back';
- $('go').href='https://wa.me/628161677898?text='+encodeURIComponent(apple()?'Hello REPACK, I would like to ask about a custom-shaped spout bag, like the apple on your website.':`Hello REPACK, I would like to ask about a spout bag: ${F[film][1]} film, ${$('wd').value} × ${$('l').value} mm.`+(live()?` I added my own picture on the ${where}. I will attach the preview here.`:''));
- $('got').textContent=live()?'Saves your preview to attach':'Minimum order 10,000 pcs';$('gol').textContent=apple()?'Ask about a custom shape':'Send this bag on WhatsApp'}
-$('go').onclick=()=>{if(!live())return;const v=shown(),sides=['front','back'].filter(k=>v[k]);
+ $('go').href='https://wa.me/628161677898?text='+encodeURIComponent(apple()?'Hello REPACK, I would like to ask about a custom-shaped spout bag, like the apple on your website'+(cap.name==='White'?'.':`, with a ${cap.name.toLowerCase()} spout.`):`Hello REPACK, I would like to ask about a spout bag: ${F[film][1]} film, ${$('wd').value} × ${$('l').value} mm, ${val('pos')} spout in ${cap.name.toLowerCase()}.`+(printed()?` I added my own picture on the ${where}. I will attach the preview here.`:''));
+ $('got').textContent=printed()?'Saves your preview to attach':'Minimum order 10,000 pcs';$('gol').textContent=apple()?'Ask about a custom shape':'Send this bag on WhatsApp'}
+$('go').onclick=()=>{if(!printed()||!ready)return;const v=shown(),sides=['front','back'].filter(k=>v[k]);
  send('pouch:snapshot',{sides,labels:sides.map(k=>k==='front'?'Front':'Back'),done:p=>{const a=document.createElement('a');a.href=p;a.download='repack-bag-preview.png';document.body.append(a);a.click();a.remove()}})};
 pick(0,true);
 })()</script></body></html>

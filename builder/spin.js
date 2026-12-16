@@ -25,7 +25,7 @@ function spinner(canvas,n){
   };
   let down=null;
   canvas.addEventListener('pointerdown',e=>{api.id=(api.id||0)+1;down={x:e.clientX,f:frame};canvas.setPointerCapture(e.pointerId)});
-  canvas.addEventListener('pointermove',e=>{if(down){frame=down.f+(e.clientX-down.x)/9;ask()}});
+  canvas.addEventListener('pointermove',e=>{if(down){frame=down.f-(e.clientX-down.x)/18;ask()}});
   for(const t of ['pointerup','pointercancel'])canvas.addEventListener(t,()=>down=null);
   return api;
 }
