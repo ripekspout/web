@@ -82,7 +82,7 @@ fieldset{border:0;padding:0}legend{padding:0;font-weight:500;margin-bottom:10px}
 
 /* spout, size, turning */
 .panel{grid-column:3;grid-row:1/3;justify-self:end;width:min(100%,384px);padding-block:26px;display:flex;flex-direction:column;justify-content:space-between;gap:16px;position:relative;z-index:3}
-.panel .pick,.panel .set{width:100%;padding:0;justify-self:stretch;align-self:stretch}.panel .set{gap:16px}.tabs{display:none}
+.panel .pick,.panel .set{width:100%;padding:0;justify-self:stretch;align-self:stretch}.panel .set{gap:16px}
 .seg{background:#fff}.sheet .seg{background:#ECEDEE}.seg button{flex:1;border:0;background:none;min-height:44px;border-radius:4px;cursor:pointer;font-weight:500;font-size:16px}.seg button[aria-pressed=true]{background:var(--ink);color:#fff}
 .seg label:hover:not(:has(:checked)),.seg button:hover:not([aria-pressed=true]){background:rgba(20,20,20,.08)}
 legend output{font-weight:400;margin-left:6px}
@@ -96,10 +96,24 @@ legend output{font-weight:400;margin-left:6px}
 .dim{transition:opacity .2s}.panel .sheet{top:20px;width:calc(100% - 2*clamp(20px,2.6vw,44px));max-width:none;max-height:calc(100% - 30px)}
 @media(min-width:861px) and (max-width:1180px){.hero{grid-template-columns:1fr minmax(0,32vw) 1.25fr}h1{font-size:4.6vw}}
 @media(min-width:861px) and (max-height:820px){h1{font-size:clamp(38px,4.4vw,64px)}.say{padding-top:2vh}.say p{margin-top:14px;font-size:17px}.panel{padding-block:8px 12px;gap:8px}.panel .pick,.panel .set{gap:8px}.pick legend{display:none}.shapes label{display:flex;justify-content:center;padding:4px 8px}.shapes img{height:44px;width:44px}.add{min-height:48px}.add i{height:30px;width:24px}
-.row2{display:grid;grid-template-columns:128px 1fr;align-items:center}.row2 legend{float:left;margin:0;font-size:16px;line-height:1.15}.row2 legend output{display:block;margin:0}.sw label{width:30px;height:30px}.turn{padding-bottom:14px}.turn p{margin-bottom:8px;font-size:15px}.shapes label{align-items:center}.panel .sheet{top:4px;max-height:calc(100% - 8px);padding-block:8px;gap:6px}}
+.turn{padding-bottom:14px}.turn p{margin-bottom:8px;font-size:15px}.shapes label{align-items:center}.panel .sheet{top:4px;max-height:calc(100% - 8px);padding-block:8px;gap:6px}}
 @media(max-width:860px){.panel{display:contents}.panel .pick{width:80px;gap:8px}.hero .stage{min-height:338px;flex-basis:40svh}
-.panel .set{padding:0 20px 14px;gap:8px}.tabs{display:flex;background:none;padding:0;gap:22px}.tabs button{flex:none;padding:0;border-radius:0;border-bottom:3px solid transparent;font-size:17px}.tabs button[aria-pressed=true]{background:none;color:inherit;border-color:var(--red)}.tabs button:hover{background:none!important}.set[data-tab=spout] .t-size,.set[data-tab=size] .t-spout{display:none}.t-spout legend{position:absolute;clip-path:inset(50%)}.set .row2,.set .sz{min-height:50px}.sw{align-items:center;height:50px}.sw label{width:38px;height:38px}.apple .sw{margin-top:6px}
+.panel .set{padding:0 20px 14px;position:static;z-index:auto}.opts{position:fixed;inset:auto 0 0;max-height:56svh;overflow:auto;border-radius:12px 12px 0 0;padding:10px 20px 18px;gap:8px;z-index:20;box-shadow:0 -14px 40px rgba(0,0,0,.22)}.sw label{width:38px;height:38px}.hero:has(.opts:not([hidden])) .bag{scale:.74;transform-origin:50% 12%}
 .turn{position:absolute;left:14px;top:448px;padding:0;width:80px}.turn p,.turn .lr,.turn .rs{display:none}.turn div{gap:4px}.turn button{width:38px}.apple .turn{top:356px}.panel .sheet{width:100%;top:auto;max-height:52svh}}
+
+/* one button holds the spout and size options and grows into their panel (morph.js, the same motion as the current site) */
+.edit{width:100%;min-height:64px;border:0;border-radius:6px;background:#fff;padding:9px 10px 9px 14px;display:flex;align-items:center;justify-content:space-between;gap:12px;text-align:left;cursor:pointer;transition:box-shadow .2s}.edit:hover{box-shadow:0 0 0 2px rgba(20,20,20,.3)}.edit:active i{scale:.94}
+.edit i{flex:none;width:40px;height:40px;border-radius:50%;background:var(--red);display:grid;place-items:center}
+.sum{display:block;line-height:1.3;font-size:16px;font-variant-numeric:tabular-nums}.sum b{display:block;font-weight:600;font-size:17px}.sum>span{display:block;font-size:15px}.apple .cols legend{position:absolute;clip-path:inset(50%)}
+.opts header{display:flex;align-items:center;justify-content:space-between;gap:12px}.opts header button{border:0;background:none;font-weight:600;min-height:44px;padding:0 4px;cursor:pointer;text-decoration:underline;text-underline-offset:5px}.opts header button:hover{color:#A92808}
+.opts .seg,.opts .mm{background:#ECEDEE}.row2{display:grid;grid-template-columns:auto 170px;align-items:center;justify-content:space-between}.row2 legend{float:left;margin:0}.sw{padding:0 6px 6px}
+@media(min-width:861px){.panel .set{z-index:4}.opts{position:absolute;right:0;bottom:0;left:-36px;display:grid;gap:12px;padding:12px 18px 18px;border-radius:6px;background:#fff;box-shadow:0 20px 50px rgba(0,0,0,.2)}.sw label{width:34px;height:34px}}
+@media(max-width:860px){.opts{display:grid;background:#fff}}@media(max-width:860px) and (max-height:740px){.hero:has(.opts:not([hidden])):not(.apple) .bag{scale:.44;transform-origin:50% 8%}}
+::view-transition{pointer-events:none}
+::view-transition-group(size-box),::view-transition-group(size-text){animation-duration:.5s;animation-timing-function:cubic-bezier(.22,1,.36,1)}
+::view-transition-old(root),::view-transition-new(root){animation-duration:.3s}
+::view-transition-image-pair(size-box){overflow:hidden;border-radius:6px}
+::view-transition-old(size-box),::view-transition-new(size-box),::view-transition-old(size-text),::view-transition-new(size-text){width:auto;height:auto;inset:0 auto auto 0;object-fit:none}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style></head><body>
 <nav class="w"><a href="#top"><img src="img/repack-logo.png" alt="REPACK"></a><span class="s"></span><a class="l" href="#films">Films</a><a class="l" href="#less">Less plastic</a><a class="l" href="#contact">Contact</a><span>EN / ID</span></nav>
@@ -123,12 +137,15 @@ legend output{font-weight:400;margin-left:6px}
   <div class="acts"><button type="button" id="swap">Choose a picture</button><button type="button" id="rm">Remove</button></div>
   <p class="note" id="note" role="status"></p>
  </div>
- <div class="set w" id="set" data-tab="spout">
-  <div class="seg tabs std" role="group" aria-label="What to change"><button type="button" data-tab="spout" aria-pressed="true">Spout</button><button type="button" data-tab="size" aria-pressed="false">Size</button></div>
-  <fieldset class="row2 std t-spout"><legend>Spout position</legend><div class="seg"><label><input type="radio" name="pos" value="corner" checked>Corner</label><label><input type="radio" name="pos" value="center">Center</label></div></fieldset>
-  <fieldset class="row2 t-spout"><legend>Spout colour <output id="cn">White</output></legend><div class="sw"><label style="--c:#f4f2ec" title="White"><input type="radio" name="cap" value="#f4f2ec" data-n="White" checked><span class="vh">White</span></label><label style="--c:#1f2321" title="Black"><input type="radio" name="cap" value="#1f2321" data-n="Black"><span class="vh">Black</span></label><label style="--c:#c8302c" title="Red"><input type="radio" name="cap" value="#c8302c" data-n="Red"><span class="vh">Red</span></label><label style="--c:#2457b3" title="Blue"><input type="radio" name="cap" value="#2457b3" data-n="Blue"><span class="vh">Blue</span></label><label style="--c:#2e8a4b" title="Green"><input type="radio" name="cap" value="#2e8a4b" data-n="Green"><span class="vh">Green</span></label><label style="--c:#f1c232" title="Yellow"><input type="radio" name="cap" value="#f1c232" data-n="Yellow"><span class="vh">Yellow</span></label><label class="any" title="Any colour"><input type="color" id="any" value="#e46f2a"><span class="vh">Any colour</span></label></div></fieldset>
-  <div class="sz std t-size"><label for="l">Length</label><input id="l" type="range" min="100" max="350" value="230"><span class="mm"><input id="ln" type="number" inputmode="numeric" min="100" max="350" value="230" aria-label="Length in millimetres">mm</span></div>
-  <div class="sz std t-size"><label for="wd">Width</label><input id="wd" type="range" min="80" max="260" value="140"><span class="mm"><input id="wn" type="number" inputmode="numeric" min="80" max="260" value="140" aria-label="Width in millimetres">mm</span></div>
+ <div class="set w" id="set">
+  <button class="edit" id="edit" type="button" aria-expanded="false" aria-controls="opts"><span class="sum"><b></b><span></span></span><i aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20"><path d="M4 20l1-4.5L16.5 4 20 7.5 8.5 19 4 20zM14 6.5 17.5 10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></i></button>
+  <div class="opts" id="opts" role="group" aria-label="Spout and size" hidden>
+  <header><span class="sum"><b></b><span></span></span><button type="button" id="optsdone">Done</button></header>
+  <fieldset class="row2 std"><legend>Spout position</legend><div class="seg"><label><input type="radio" name="pos" value="corner" checked>Corner</label><label><input type="radio" name="pos" value="center">Center</label></div></fieldset>
+  <fieldset class="cols"><legend>Spout colour <output id="cn">White</output></legend><div class="sw"><label style="--c:#f4f2ec" title="White"><input type="radio" name="cap" value="#f4f2ec" data-n="White" checked><span class="vh">White</span></label><label style="--c:#1f2321" title="Black"><input type="radio" name="cap" value="#1f2321" data-n="Black"><span class="vh">Black</span></label><label style="--c:#c8302c" title="Red"><input type="radio" name="cap" value="#c8302c" data-n="Red"><span class="vh">Red</span></label><label style="--c:#2457b3" title="Blue"><input type="radio" name="cap" value="#2457b3" data-n="Blue"><span class="vh">Blue</span></label><label style="--c:#2e8a4b" title="Green"><input type="radio" name="cap" value="#2e8a4b" data-n="Green"><span class="vh">Green</span></label><label style="--c:#f1c232" title="Yellow"><input type="radio" name="cap" value="#f1c232" data-n="Yellow"><span class="vh">Yellow</span></label><label class="any" title="Any colour"><input type="color" id="any" value="#e46f2a"><span class="vh">Any colour</span></label></div></fieldset>
+  <div class="sz std"><label for="l">Length</label><input id="l" type="range" min="100" max="350" value="230"><span class="mm"><input id="ln" type="number" inputmode="numeric" min="100" max="350" value="230" aria-label="Length in millimetres">mm</span></div>
+  <div class="sz std"><label for="wd">Width</label><input id="wd" type="range" min="80" max="260" value="140"><span class="mm"><input id="wn" type="number" inputmode="numeric" min="80" max="260" value="140" aria-label="Width in millimetres">mm</span></div>
+  </div>
  </div>
  </div>
  <div class="turn w" role="group" aria-label="Turn the bag"><p>Drag the bag to turn it any way. Tap the cap to open it.</p><div><button type="button" class="lr" data-x="30" data-y="0" aria-label="Turn left"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M19 12H5m6-6-6 6 6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button><button type="button" class="lr" data-x="-30" data-y="0" aria-label="Turn right"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button><button type="button" class="ud" data-x="0" data-y="20" aria-label="Tip the bag back to see the base"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M12 19V5m-6 6 6-6 6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button><button type="button" class="ud" data-x="0" data-y="-20" aria-label="Tip the bag forward to see the top"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M12 5v14m-6-6 6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button><button type="button" class="rs" data-reset>Reset</button></div></div>
@@ -141,7 +158,7 @@ legend output{font-weight:400;margin-left:6px}
  <p>A bottle needs thick walls to keep its shape. A pouch gets its strength from thin layers of film, so it holds the same amount with less material.</p></section>
 <section id="contact" class="end w"><h2>Tell us what goes inside.</h2><div><dl><div><dt>Visit</dt><dd style="margin:0">Jl. Telesonik No.10, Jatake, Curug, Tangerang</dd></div><div><dt>Open</dt><dd style="margin:0">Mon to Sat, 8:30 AM to 5:00 PM</dd></div></dl><a class="b" href="https://wa.me/628161677898" target="_blank" rel="noopener">Message sales on WhatsApp</a></div></section>
 </main>
-<script src="spin.js"></script><script>(()=>{
+<script src="spin.js"></script><script src="morph.js"></script><script>(()=>{
 const F=[['white','White','#F7F7F5','#E4E5E6'],['kraft','Kraft','#C99F63','#E9C793'],['alufoil','Matte foil','linear-gradient(135deg,#eee,#8d9298 60%,#d5d8da)','#B4BABF'],['clear','Clear','linear-gradient(135deg,#eef6f7,#a9cdd4)','#B5D8DF']];
 const $=i=>document.getElementById(i),s=spinner($('c'),36),hero=$('hero'),bag=$('bag'),send=(n,detail)=>document.dispatchEvent(new CustomEvent(n,{detail}));
 const val=n=>document.querySelector(`[name=${n}]:checked`).value;
@@ -209,7 +226,24 @@ document.querySelectorAll('[name=pos]').forEach(i=>i.onchange=async()=>{link();a
 async function colour(hex,name){cap={hex,name};$('cn').textContent=name;$('any').parentNode.classList.toggle('on',name===hex);link();await load(true);send('pouch:cap',{colour:hex})}
 document.querySelectorAll('[name=cap]').forEach(i=>i.onchange=()=>colour(i.value,i.dataset.n));
 $('any').oninput=()=>{document.querySelectorAll('[name=cap]').forEach(i=>i.checked=false);colour($('any').value,$('any').value)};
-document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{$('set').dataset.tab=b.dataset.tab;document.querySelectorAll('.tabs button').forEach(o=>o.setAttribute('aria-pressed',o===b))});
+
+/* the pop-up: closes with Done, Escape or a click elsewhere, but stays while the bag is turned so every choice can be seen */
+const closed=[[$('edit'),'size-box'],[$('edit').querySelector('.sum'),'size-text']],opened=[[$('opts'),'size-box'],[$('opts').querySelector('.sum'),'size-text']];
+let busy=false;
+function pop(on,back){
+ if(busy||$('opts').hidden!==on)return;busy=true;
+ RepackMorph.swap({from:on?closed:opened,to:on?opened:closed,change(){
+  $('opts').hidden=!on;$('edit').style.visibility=on?'hidden':'';$('edit').setAttribute('aria-expanded',on);
+  if(on)$('optsdone').focus({preventScroll:true});else if(back)$('edit').focus({preventScroll:true})}})
+ .then(()=>{busy=false;if(on&&innerWidth<861)scrollTo({top:0,behavior:'smooth'})});
+}
+$('edit').onclick=()=>pop(true);$('optsdone').onclick=()=>pop(false,true);
+$('opts').onkeydown=e=>{if(e.key==='Escape')pop(false,true)};
+const outside=t=>!$('set').contains(t)&&!t.closest('.stage,.turn');
+document.addEventListener('click',e=>{if(outside(e.target))pop(false)});
+$('set').addEventListener('focusout',e=>{if(e.relatedTarget&&outside(e.relatedTarget))pop(false)});
+function sum(){const where=val('pos')==='corner'?'Corner':'Center',c=cap.name[0]==='#'?cap.name:cap.name.toLowerCase();
+ document.querySelectorAll('.sum').forEach(e=>{e.firstChild.textContent=apple()?'Spout colour':'Spout and size';e.lastChild.textContent=apple()?cap.name:`${where}, ${c} · ${$('wd').value}\u00a0×\u00a0${$('l').value}\u00a0mm`})}
 
 /* turning: drag, or the arrows. A vertical swipe on a phone scrolls the page, so phones tip the bag with the arrows. */
 document.querySelectorAll('.turn button').forEach(b=>b.onclick=async()=>{await load(true);send('pouch:nudge',{x:+b.dataset.x||0,y:+b.dataset.y||0,reset:'reset' in b.dataset})});
@@ -217,7 +251,7 @@ bag.addEventListener('pointerdown',()=>load());
 if(innerWidth>860&&!navigator.connection?.saveData)addEventListener('load',()=>(self.requestIdleCallback||setTimeout)(()=>load(),{timeout:2500}));
 
 /* WhatsApp: the message carries the bag. A link can't carry a file, so the picture of the bag is saved to attach. */
-function link(){const v=shown(),where=v.front&&v.back?'front and back':v.front?'front':'back';
+function link(){sum();const v=shown(),where=v.front&&v.back?'front and back':v.front?'front':'back';
  $('go').href='https://wa.me/628161677898?text='+encodeURIComponent(apple()?'Hello REPACK, I would like to ask about a custom-shaped spout bag, like the apple on your website'+(cap.name==='White'?'.':`, with a ${cap.name.toLowerCase()} spout.`):`Hello REPACK, I would like to ask about a spout bag: ${F[film][1]} film, ${$('wd').value} × ${$('l').value} mm, ${val('pos')} spout in ${cap.name.toLowerCase()}.`+(printed()?` I added my own picture on the ${where}. I will attach the preview here.`:''));
  $('got').textContent=printed()?'Saves your preview to attach':'Minimum order 10,000 pcs';$('gol').textContent=apple()?'Ask about a custom shape':'Send this bag on WhatsApp'}
 $('go').onclick=()=>{if(!printed()||!ready)return;const v=shown(),sides=['front','back'].filter(k=>v[k]);
