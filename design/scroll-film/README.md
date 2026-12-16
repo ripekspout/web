@@ -10,7 +10,7 @@ and `js/film.js` plays them. Nothing in this folder is deployed: `design/` is in
 
 | # | Section | Notes |
 |---|---|---|
-| 1 | **Scroll film**, 9 chapters | Hero → Less plastic → Corner or center → Long lasting → More brand (kraft, clear, aluminium foil, white: a full turn each) → Set up your bag |
+| 1 | **Scroll film**, 9 chapters | Hero → Less plastic → Corner or center → Long lasting → More brand (kraft, clear, aluminium foil, white: one still each, with a sweep of light between them) → Set up your bag |
 | 2 | **Our spout bags**, the 3D configurator | The last frame is the viewer's opening pose (angle 32°, tilt −9°, white film, cap on). The stage then shrinks into the configurator's green box, and the live viewer takes over |
 | 3 | Counters | 10,000 pcs · 155 mic · 2 spout positions · 4 films |
 | 4 | Why spout bags | Unchanged, moved below the configurator |
@@ -32,7 +32,7 @@ About 15 seconds a set, no packages to install, uses your installed Chrome or Ed
 ```
 node design/scroll-film/render.mjs                  # desktop set, 1280×800 → assets/film/desktop
 node design/scroll-film/render.mjs --size 900x1200  # phone set → assets/film/mobile
-node design/scroll-film/render.mjs --halves         # phone set's in-between frames, 675×900 (bag_0144_5.webp is 144.5)
+node design/scroll-film/render.mjs --halves         # phone set's in-between frames, 675×900 (bag_0100_5.webp is 100.5)
 ```
 
 Other options: `--frames 1,40,70` renders just those frames, `--quality 0.72` sets the WebP quality,
@@ -46,13 +46,14 @@ To see the site, serve the repo with `node design/scroll-film/render.mjs --serve
 
 - **Camera:** `path.js` holds each chapter's frame range, angle, tilt, zoom, pan, cap opening and film.
   Render both sets again after a change. Then raise `VERSION` in `js/film.js`: browsers keep
-  the old frames for 30 days. If the bag moves or grows in the films chapters, check `SET.bag` there too.
+  the old frames for 30 days. The film stills (119 to 122) must share one pose, or the sweep between them shows a
+  mismatch. If the bag moves or grows in the films chapters, check `SET.bag` there too.
 - **Chapter timing, colours and copy:** in `index.html` and `id/index.html`, on each `.sf-chapter`:
   `data-frames` (must match `path.js`), `data-vh` (scroll length), `data-bg` (stage colour),
   `data-side` (where the bag sits across the screen) and `data-copy` (left or right). The films chapters also have
-  `data-film`, and white has `data-lead`: the extra frames (308-319) for leaving white.
-  The chapter before them has one too (96-107, the start of white's turn): the quarter-turn that leads into the films.
-  The films can go in any order there, but white last matches the white bag of the chapter after them.
+  `data-film`. The chapter before them has `data-lead`: the frames (96-119) that put the cap back on and level the
+  camera, ending on white film at rest. The films can go in any order, but white last matches the white bag of the
+  chapter after them. Clear film has a dark stage, because it hardly shows on a pale one.
 
 ## Files
 
