@@ -7,7 +7,7 @@ import { createSpout } from './spout.js';
 
 const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
 // Found from this file's own address, so every language's page (/ and /id/) loads the same model.
-const model = loader.loadAsync(new URL('../assets/stand_up_pouch.glb', import.meta.url).href);
+const model = loader.loadAsync(new URL('../assets/photo-pouch.glb', import.meta.url).href);
 // Keep the SVG illustration visible if the model cannot be loaded.
 model.catch(() => {});
 for (const id of ['hero-product', 'config-stage']) {
@@ -353,8 +353,8 @@ async function createView(mount) {
     const root = gltf.scene.clone(true);
     root.traverse(node => {
       if (!node.isMesh) return;
-      // Older copies of the model file still carry a spout and a base. Both are generated now.
-      if (/spout|cap|flange|tamper/i.test(`${node.name} ${node.parent?.name}`) || /gusset|spout|cap|tamper/i.test(node.material.name || '')) {
+      // Model files can carry a spout (with its weld) and a base. Both are generated here, so the spout can move and change colour.
+      if (/spout|cap|flange|tamper|weld/i.test(`${node.name} ${node.parent?.name}`) || /gusset|spout|cap|tamper|weld/i.test(node.material.name || '')) {
         replaced.push(node);
         return;
       }
@@ -375,6 +375,23 @@ async function createView(mount) {
       material.envMapIntensity = .6;
       bodyParts.push(node);
     });
+    /* A model with its own spout has the film's cut edge running round the hole for the neck. A centre spout moves
+       the neck away, so that ring would be left standing in the air at the corner: drop it. */
+    if (variant === 'center' && replaced.length) {
+      root.updateWorldMatrix(true, true);
+      const neck = new THREE.Box3();
+      replaced.filter(node => !/gusset/i.test(`${node.name} ${node.material.name}`)).forEach(node => neck.expandByObject(node));
+      neck.expandByScalar((neck.max.x - neck.min.x) * .04);
+      bodyParts.filter(part => /cut edge/i.test(part.material.name || '') && part.geometry.index).forEach(part => {
+        const position = part.geometry.getAttribute('position'), index = part.geometry.index.array, point = new THREE.Vector3();
+        const inside = i => neck.containsPoint(point.fromBufferAttribute(position, i).applyMatrix4(part.matrixWorld));
+        const kept = [];
+        for (let i = 0; i < index.length; i += 3) {
+          if (!(inside(index[i]) && inside(index[i + 1]) && inside(index[i + 2]))) kept.push(index[i], index[i + 1], index[i + 2]);
+        }
+        part.geometry.setIndex(kept);
+      });
+    }
     replaced.forEach(node => node.removeFromParent());
     const films = bodyParts.filter(part => /front film|back film/i.test(part.material.name || ''));
     if (!films.length) { fail(); return false; }
